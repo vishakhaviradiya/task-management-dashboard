@@ -1,0 +1,300 @@
+import React, { useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Clock3, ListTodo } from 'lucide-react';
+import { TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
+
+const STATUS_COLORS = {
+  todo: '#8b5cf6',
+  in_progress: '#3b82f6',
+  done: '#10b981',
+};
+
+const PRIORITY_COLORS = {
+  low: 'bg-emerald-500',
+  medium: 'bg-amber-500',
+  high: 'bg-rose-500',
+};
+
+const toDateKey = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+function ChartCard({ title, description, children, className = '' }) {
+  return (
+    <section
+      className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 ${className}`}
+    >
+      <div className="mb-5">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function MetricCard({ label, value, caption, icon: Icon, iconClass }) {
+  return (
+    <article className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</p>
+          <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+            {value}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{caption}</p>
+        </div>
+        <span className={`rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 ${iconClass}`}>
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+      </div>
+    </article>
+  );
+}
+
+export default function Analytics({ tasks = [] }) {
+  const [todayKey] = useState(() => toDateKey(new Date()));
+  const analytics = useMemo(() => {
+    const todayTime = Date.parse(`${todayKey}T00:00:00Z`);
+    const countsByStatus = Object.fromEntries(
+      TASK_STATUSES.map(({ id }) => [id, 0])
+    );
+    const countsByPriority = Object.fromEntries(
+      TASK_PRIORITIES.map(({ id }) => [id, 0])
+    );
+    const countsByCategory = Object.fromEntries(
+      TASK_CATEGORIES.map(({ id }) => [id, 0])
+    );
+    let overdue = 0;
+    let dueNextSevenDays = 0;
+
+    tasks.forEach((task) => {
+      if (Object.hasOwn(countsByStatus, task.status)) countsByStatus[task.status] += 1;
+      if (Object.hasOwn(countsByPriority, task.priority)) countsByPriority[task.priority] += 1;
+      if (Object.hasOwn(countsByCategory, task.category)) countsByCategory[task.category] += 1;
+
+      if (task.status === 'done' || !task.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) {
+        return;
+      }
+
+      const dueTime = Date.parse(`${task.dueDate}T00:00:00Z`);
+      if (Number.isNaN(dueTime)) return;
+      const daysUntilDue = Math.round((dueTime - todayTime) / 86400000);
+      if (daysUntilDue < 0) overdue += 1;
+      else if (daysUntilDue <= 7) dueNextSevenDays += 1;
+    });
+
+    const total = tasks.length;
+    const completed = countsByStatus.done;
+    return {
+      total,
+      completed,
+      completionRate: total ? Math.round((completed / total) * 100) : 0,
+      overdue,
+      dueNextSevenDays,
+      countsByStatus,
+      countsByPriority,
+      countsByCategory,
+    };
+  }, [tasks, todayKey]);
+
+  const statusSegments = useMemo(() => {
+    return TASK_STATUSES.map((status, index) => {
+      const count = analytics.countsByStatus[status.id] || 0;
+      const percentage = analytics.total ? (count / analytics.total) * 100 : 0;
+      const offset = analytics.total
+        ? TASK_STATUSES.slice(0, index).reduce((sum, previousStatus) => (
+            sum + ((analytics.countsByStatus[previousStatus.id] || 0) / analytics.total) * 100
+          ), 0)
+        : 0;
+      return { ...status, count, percentage, offset };
+    });
+  }, [analytics]);
+
+  const maxCategoryCount = Math.max(
+    1,
+    ...TASK_CATEGORIES.map(({ id }) => analytics.countsByCategory[id] || 0)
+  );
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6">
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-400">
+            Workspace insights
+          </p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+            Analytics
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            A live overview of task progress, priorities, and deadlines.
+          </p>
+        </div>
+      </header>
+
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard
+          label="Total tasks"
+          value={analytics.total}
+          caption="Across all task statuses"
+          icon={ListTodo}
+          iconClass="bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400"
+        />
+        <MetricCard
+          label="Completion rate"
+          value={`${analytics.completionRate}%`}
+          caption={`${analytics.completed} completed`}
+          icon={CheckCircle2}
+          iconClass="bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+        />
+        <MetricCard
+          label="Overdue"
+          value={analytics.overdue}
+          caption="Unfinished past-due tasks"
+          icon={AlertTriangle}
+          iconClass="bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400"
+        />
+        <MetricCard
+          label="Due in 7 days"
+          value={analytics.dueNextSevenDays}
+          caption="Upcoming unfinished tasks"
+          icon={Clock3}
+          iconClass="bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400"
+        />
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <ChartCard title="Tasks by status" description="How work is distributed across the board.">
+          <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-center sm:gap-10">
+            <div className="relative h-40 w-40 shrink-0">
+              <svg
+                viewBox="0 0 100 100"
+                className="h-full w-full -rotate-90"
+                role="img"
+                aria-label={`Task status distribution: ${statusSegments.map((item) => `${item.label} ${item.count}`).join(', ')}`}
+              >
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="38"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="12"
+                  className="text-slate-100 dark:text-slate-800"
+                />
+                {statusSegments.map((segment) => segment.percentage > 0 && (
+                  <circle
+                    key={segment.id}
+                    cx="50"
+                    cy="50"
+                    r="38"
+                    fill="none"
+                    stroke={STATUS_COLORS[segment.id]}
+                    strokeWidth="12"
+                    strokeDasharray={`${segment.percentage} ${100 - segment.percentage}`}
+                    strokeDashoffset={-segment.offset}
+                    pathLength="100"
+                  />
+                ))}
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                  {analytics.total}
+                </span>
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  tasks
+                </span>
+              </div>
+            </div>
+            <div className="w-full space-y-3 sm:max-w-xs">
+              {statusSegments.map((segment) => (
+                <div key={segment.id} className="flex items-center justify-between gap-3 text-xs">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: STATUS_COLORS[segment.id] }}
+                    />
+                    <span className="truncate text-slate-600 dark:text-slate-300">{segment.label}</span>
+                  </div>
+                  <span className="font-bold text-slate-900 dark:text-slate-100">
+                    {segment.count}
+                    <span className="ml-1 font-medium text-slate-400">
+                      ({Math.round(segment.percentage)}%)
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </ChartCard>
+
+        <ChartCard title="Tasks by priority" description="Identify where high-priority work is concentrated.">
+          <div className="space-y-5 pt-1">
+            {TASK_PRIORITIES.slice().reverse().map((priority) => {
+              const count = analytics.countsByPriority[priority.id] || 0;
+              const percentage = analytics.total ? (count / analytics.total) * 100 : 0;
+              return (
+                <div key={priority.id}>
+                  <div className="mb-2 flex items-center justify-between text-xs">
+                    <span className="font-semibold capitalize text-slate-700 dark:text-slate-300">
+                      {priority.label}
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">
+                      {count} <span className="font-medium text-slate-400">({Math.round(percentage)}%)</span>
+                    </span>
+                  </div>
+                  <div
+                    className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                    role="img"
+                    aria-label={`${priority.label}: ${count} tasks`}
+                  >
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${PRIORITY_COLORS[priority.id]}`}
+                      style={{ width: `${percentage}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </ChartCard>
+
+        <ChartCard
+          title="Tasks by category"
+          description="Compare the number of tasks in each project area."
+          className="xl:col-span-2"
+        >
+          <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+            {TASK_CATEGORIES.map((category) => {
+              const count = analytics.countsByCategory[category.id] || 0;
+              const percentage = (count / maxCategoryCount) * 100;
+              return (
+                <div key={category.id}>
+                  <div className="mb-2 flex items-center justify-between text-xs">
+                    <span className="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300">
+                      <span className={`h-2 w-2 rounded-full ${category.dotColor}`} />
+                      {category.label}
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">{count}</span>
+                  </div>
+                  <div
+                    className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                    role="img"
+                    aria-label={`${category.label}: ${count} tasks`}
+                  >
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${category.dotColor}`}
+                      style={{ width: `${percentage}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </ChartCard>
+      </div>
+    </div>
+  );
+}

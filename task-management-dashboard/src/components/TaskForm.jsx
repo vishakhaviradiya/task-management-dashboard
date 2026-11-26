@@ -1,0 +1,338 @@
+import React, { useState, useEffect } from 'react';
+import { X, Calendar, Tag, AlertCircle, ChevronDown } from 'lucide-react';
+import {
+  TASK_STATUSES,
+  TASK_PRIORITIES,
+  TASK_CATEGORIES,
+  validateTask,
+  getAssigneeLabel,
+} from '../utils/taskHelpers';
+
+/**
+ * TaskForm Component (Modal Dialog).
+ * Handles both creating new tasks and editing existing tasks.
+ * 
+ * Demonstrates:
+ * - Controlled components: form inputs bound to local state.
+ * - Form validation with dynamic error messages.
+ * - useEffect: pre-populates form state when initialData changes (edit mode).
+ * - Conditional rendering: different headings/buttons for Add vs Edit mode.
+ */
+export default function TaskForm({
+  isOpen,
+  onClose,
+  onSubmit,
+  initialData = null,
+  teamMembers = [],
+}) {
+  const isEditing = Boolean(initialData && initialData.id);
+
+  // Form state (Controlled Components)
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    category: 'design',
+    priority: 'medium',
+    status: 'todo',
+    dueDate: '',
+    assignees: ['You'],
+  });
+
+  const [errors, setErrors] = useState({});
+  const [touched, setTouched] = useState({});
+
+  // Reset or pre-fill form when modal opens or initialData changes
+  useEffect(() => {
+    if (initialData) {
+      setFormData({
+        title: initialData.title || '',
+        description: initialData.description || '',
+        category: initialData.category || 'design',
+        priority: initialData.priority || 'medium',
+        status: initialData.status || 'todo',
+        dueDate: initialData.dueDate || '',
+        assignees: Array.isArray(initialData.assignees)
+          ? initialData.assignees.slice(0, 1)
+          : ['You'],
+      });
+    } else {
+      setFormData({
+        title: '',
+        description: '',
+        category: 'design',
+        priority: 'medium',
+        status: 'todo',
+        dueDate: new Date().toISOString().split('T')[0],
+        assignees: ['You'],
+      });
+    }
+    setErrors({});
+    setTouched({});
+  }, [initialData, isOpen]);
+
+  if (!isOpen) return null;
+
+  // Handle controlled input changes
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    // Clear error on change if already touched
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: undefined }));
+    }
+  };
+
+  const handleBlur = (e) => {
+    const { name } = e.target;
+    setTouched((prev) => ({ ...prev, [name]: true }));
+  };
+
+  const handleAssigneeChange = (memberName) => {
+    setFormData((previous) => ({
+      ...previous,
+      assignees: memberName ? [memberName] : [],
+    }));
+  };
+
+  // Submit handler with validation
+  const handleSubmit = (e) => {
+    e.preventDefault();
+
+    const { isValid, errors: validationErrors } = validateTask(formData);
+
+    if (!isValid) {
+      setErrors(validationErrors);
+      setTouched({
+        title: true,
+        category: true,
+        priority: true,
+        status: true,
+        dueDate: true,
+      });
+      return;
+    }
+
+    // Submit valid data
+    onSubmit(formData);
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 transform transition-all my-8 animate-scale-up"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              {isEditing ? 'Edit Task' : 'Create New Task'}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {isEditing ? 'Update task attributes and details' : 'Organize and assign your next milestone'}
+            </p>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {/* Task Title */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              Task Title <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              name="title"
+              value={formData.title}
+              onChange={handleChange}
+              onBlur={handleBlur}
+              placeholder="What needs to be done?"
+              className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 ${
+                errors.title && touched.title
+                  ? 'border-rose-300 ring-rose-200 dark:border-rose-700 dark:ring-rose-950'
+                  : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:ring-indigo-200 dark:focus:ring-indigo-950'
+              }`}
+            />
+            {errors.title && touched.title && (
+              <p className="mt-1 flex items-center gap-1 text-xs text-rose-500 font-medium">
+                <AlertCircle className="w-3.5 h-3.5" /> {errors.title}
+              </p>
+            )}
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              Description
+            </label>
+            <textarea
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows={3}
+              placeholder="Add key objectives, links, or notes..."
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-normal bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:border-indigo-500 focus:ring-indigo-200 dark:focus:ring-indigo-950 resize-none"
+            />
+          </div>
+
+          {/* Assignees */}
+          <div>
+            <label htmlFor="task-assignee" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Assign to team
+            </label>
+            {teamMembers.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+                No team members available. Add members from the Team Members page.
+              </p>
+            ) : (
+              <div className="relative">
+                <select
+                  id="task-assignee"
+                  value={formData.assignees[0] || ''}
+                  onChange={(event) => handleAssigneeChange(event.target.value)}
+                  className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-9 text-sm font-medium text-slate-900 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:focus:ring-indigo-950 cursor-pointer"
+                >
+                  <option value="">Unassigned</option>
+                  {teamMembers.map((member) => (
+                    <option key={member.id} value={member.name}>
+                      {getAssigneeLabel(member.name)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              </div>
+            )}
+          </div>
+
+          {/* Category & Priority Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Category <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <select
+                  name="category"
+                  value={formData.category}
+                  onChange={handleChange}
+                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                >
+                  {TASK_CATEGORIES.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Priority <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <select
+                  name="priority"
+                  value={formData.priority}
+                  onChange={handleChange}
+                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                >
+                  {TASK_PRIORITIES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+
+          {/* Status & Due Date Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Status <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleChange}
+                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                >
+                  {TASK_STATUSES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                Due Date <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type="date"
+                  name="dueDate"
+                  value={formData.dueDate}
+                  onChange={handleChange}
+                  onBlur={handleBlur}
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 ${
+                    errors.dueDate && touched.dueDate
+                      ? 'border-rose-300 ring-rose-200 dark:border-rose-700 dark:ring-rose-950'
+                      : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:ring-indigo-200 dark:focus:ring-indigo-950'
+                  }`}
+                />
+              </div>
+              {errors.dueDate && touched.dueDate && (
+                <p className="mt-1 flex items-center gap-1 text-xs text-rose-500 font-medium">
+                  <AlertCircle className="w-3.5 h-3.5" /> {errors.dueDate}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 shadow-md shadow-indigo-500/25 transition"
+            >
+              {isEditing ? 'Save Changes' : 'Save Task'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
