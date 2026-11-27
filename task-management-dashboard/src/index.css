@@ -34,13 +34,38 @@ body {
   }
 }
 
-:where(a, select, input, textarea, [role='button'], [draggable='true'], [data-hover-highlight]):not(:disabled):not([aria-disabled='true']):hover {
-  outline: 2px solid rgba(99, 102, 241, 0.28);
-  outline-offset: 1px;
+:where(a, [role='button'], [draggable='true'], [data-hover-highlight]):not(:disabled):not([aria-disabled='true']) {
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
 }
 
-.dark :where(a, select, input, textarea, [role='button'], [draggable='true'], [data-hover-highlight]):not(:disabled):not([aria-disabled='true']):hover {
-  outline-color: rgba(129, 140, 248, 0.48);
+:where([role='button'], [draggable='true'], [data-hover-highlight]):not(:disabled):not([aria-disabled='true']):hover {
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.14), 0 0 14px rgba(99, 102, 241, 0.22);
+}
+
+.dark :where([role='button'], [draggable='true'], [data-hover-highlight]):not(:disabled):not([aria-disabled='true']):hover {
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.2), 0 0 16px rgba(129, 140, 248, 0.3);
+}
+
+:where(input, textarea, select):not(:disabled):not([aria-disabled='true']) {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+:where(input, textarea, select):not(:disabled):not([aria-disabled='true']):hover {
+  border-color: rgba(99, 102, 241, 0.45);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.dark :where(input, textarea, select):not(:disabled):not([aria-disabled='true']):hover {
+  border-color: rgba(129, 140, 248, 0.55);
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.18);
 }
 
 button:not(:disabled):not([aria-disabled='true']) {

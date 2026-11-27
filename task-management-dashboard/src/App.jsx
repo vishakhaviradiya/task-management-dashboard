@@ -8,6 +8,8 @@ import Toast from './components/Toast';
 import ActivityDrawer from './components/ActivityDrawer';
 import Dashboard from './pages/Dashboard';
 import TaskDetails from './pages/TaskDetails';
+import SubtaskDetails from './pages/SubtaskDetails';
+import AddSubtask from './pages/AddSubtask';
 import CalendarView from './pages/CalendarView';
 import Analytics from './pages/Analytics';
 import TeamMembers from './pages/TeamMembers';
@@ -404,6 +406,31 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddComment={addComment}
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
+                  teamMembers={teamMembers}
+                />
+              }
+            />
+            <Route
+              path="/task/:taskId/subtask/new"
+              element={
+                <AddSubtask
+                  tasks={tasks}
+                  onAddSubtask={addSubtask}
+                  teamMembers={teamMembers}
+                />
+              }
+            />
+            <Route
+              path="/task/:taskId/subtask/:subtaskId"
+              element={
+                <SubtaskDetails
+                  tasks={tasks}
+                  onUpdateSubtask={updateSubtask}
+                  onToggleSubtask={toggleSubtask}
+                  onDeleteSubtask={deleteSubtask}
+                  onAddSubtaskComment={addSubtaskComment}
+                  onUpdateSubtaskComment={updateSubtaskComment}
+                  onDeleteSubtaskComment={deleteSubtaskComment}
                   teamMembers={teamMembers}
                 />
               }

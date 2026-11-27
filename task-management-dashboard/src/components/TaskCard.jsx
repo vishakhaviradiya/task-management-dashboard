@@ -255,7 +255,7 @@ export default function TaskCard({
           <select
             value={task.priority}
             onChange={(e) => onUpdatePriority && onUpdatePriority(e.target.value)}
-            className={`appearance-none cursor-pointer pl-2 pr-5 py-0.5 rounded-lg text-[11px] font-semibold border outline-none transition ${priorityConfig.badgeClass}`}
+            className={`appearance-none cursor-pointer pl-2 pr-6 py-0.5 rounded-lg text-[11px] font-semibold border outline-none transition ${priorityConfig.badgeClass}`}
             title="Click to change priority"
           >
             {TASK_PRIORITIES.map((p) => (
@@ -269,7 +269,7 @@ export default function TaskCard({
             ))}
           </select>
           {/* Chhota Arrow Icon */}
-          <ChevronDown className="w-3 h-3 absolute right-1.5 pointer-events-none opacity-60" />
+          <ChevronDown className="w-3 h-3 absolute right-2.5 pointer-events-none opacity-60" />
         </div>
 
         {/* Simple Due Date */}

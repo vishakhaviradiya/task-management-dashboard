@@ -228,3 +228,20 @@ export const getDueDateStatus = (dueDateString, taskStatus) => {
     badgeClass: 'bg-slate-50 text-slate-500 border-slate-200 dark:bg-slate-800/50 dark:text-slate-400 dark:border-slate-700',
   };
 };
+
+/**
+ * Find a task by full id ('task-1') or short index ('1').
+ */
+export const findTaskById = (tasks, id) => {
+  if (!Array.isArray(tasks) || !id) return undefined;
+  const queryId = String(id).toLowerCase();
+  return tasks.find((t) => {
+    if (!t?.id) return false;
+    const currentId = String(t.id).toLowerCase();
+    return (
+      currentId === queryId ||
+      currentId === `task-${queryId}` ||
+      (queryId.startsWith('task-') && currentId === queryId.replace('task-', ''))
+    );
+  });
+};

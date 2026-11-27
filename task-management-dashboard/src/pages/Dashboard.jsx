@@ -543,7 +543,7 @@ export default function Dashboard({
                             <select
                               value={task.status}
                               onChange={(e) => handleMoveStatus(task.id, e.target.value)}
-                              className="appearance-none text-xs font-semibold pl-2.5 pr-7 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+                              className="appearance-none text-xs font-semibold pl-2.5 pr-8 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
                             >
                               {TASK_STATUSES.map((s) => (
                                 <option key={s.id} value={s.id}>
@@ -551,7 +551,7 @@ export default function Dashboard({
                                 </option>
                               ))}
                             </select>
-                            <ChevronDown className="w-3 h-3 text-slate-400 absolute right-2 pointer-events-none" />
+                            <ChevronDown className="w-3 h-3 text-slate-400 absolute right-3 pointer-events-none" />
                           </div>
                         </td>
 
