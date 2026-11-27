@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   Calendar,
   Trash2,
   CheckCircle2,
   FolderOpen,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CheckSquare,
   Square,
   Plus,
@@ -38,6 +41,7 @@ export default function TaskDetails({
   tasks,
   onUpdateTask,
   onDeleteTask,
+  onUpdateSubtask,
   onToggleSubtask,
   onAddComment,
   onDeleteComment,
@@ -56,6 +60,9 @@ export default function TaskDetails({
   const [isSavedNotice, setIsSavedNotice] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('details');
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const datePickerRef = useRef(null);
 
   useEffect(() => {
     if (task) {
@@ -63,12 +70,33 @@ export default function TaskDetails({
       setDescription(task.description || '');
       setDueDate(task.dueDate || '');
       setTagsInput(Array.isArray(task.tags) ? task.tags.join(', ') : '');
+      if (task.dueDate) {
+        const parsed = new Date(`${task.dueDate}T00:00:00`);
+        if (!Number.isNaN(parsed.getTime())) {
+          setCalendarMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+        }
+      }
     }
   }, [task]);
 
   useEffect(() => {
+    if (!isDatePickerOpen) return;
+    const handleClickOutside = (e) => {
+      if (datePickerRef.current && !datePickerRef.current.contains(e.target)) {
+        setIsDatePickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isDatePickerOpen]);
+
+  useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key !== 'Escape') return;
+      if (isDatePickerOpen) {
+        setIsDatePickerOpen(false);
+        return;
+      }
       if (isDeleteModalOpen) {
         setIsDeleteModalOpen(false);
         return;
@@ -78,24 +106,24 @@ export default function TaskDetails({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDeleteModalOpen, navigate]);
+  }, [isDatePickerOpen, isDeleteModalOpen, navigate]);
 
   // If task not found
   if (!task) {
     return (
       <div className="max-w-2xl mx-auto py-16 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-4">
+        <div className="w-16 h-16 rounded-2xl bg-[#EFECE6] dark:bg-stone-800 text-stone-400 mx-auto flex items-center justify-center mb-4">
           <FolderOpen className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+        <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">
           Task Not Found
         </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+        <p className="text-sm text-stone-500 dark:text-stone-400 mt-2">
           The task you are looking for may have been deleted or moved.
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition"
+          className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C86D3B] hover:bg-[#B45D2E] transition"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Dashboard
@@ -107,7 +135,7 @@ export default function TaskDetails({
   const priorityConfig = TASK_PRIORITIES.find((p) => p.id === task.priority) || TASK_PRIORITIES[1];
   const categoryConfig = TASK_CATEGORIES.find((c) => c.id === task.category) || {
     label: task.category,
-    dotColor: 'bg-indigo-500',
+    dotColor: 'bg-[#EFECE6]0',
   };
 
   const parsedTags = tagsInput
@@ -141,12 +169,12 @@ export default function TaskDetails({
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-3">
+    <div className={`max-w-4xl mx-auto space-y-3 ${isDatePickerOpen ? 'pb-72' : 'pb-6'}`}>
       {/* Navigation Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/"
-          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 shadow-xs hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400 dark:hover:border-indigo-800 transition-all duration-200"
+          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFDF9] dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-xs sm:text-sm font-semibold text-stone-600 dark:text-stone-300 shadow-xs hover:bg-[#EFECE6] hover:text-[#C86D3B] hover:border-indigo-200 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400 dark:hover:border-indigo-800 transition-all duration-200"
         >
           <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-1" />
           <span>Back to Dashboard</span>
@@ -162,7 +190,7 @@ export default function TaskDetails({
             type="button"
             onClick={handleSaveTask}
             disabled={!title.trim() || !hasUnsavedChanges}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 transition"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#C86D3B] hover:bg-[#B45D2E] disabled:opacity-50 transition"
           >
             <Save className="w-3.5 h-3.5" />
             Save Changes
@@ -179,12 +207,12 @@ export default function TaskDetails({
       </div>
 
       {/* Main Task Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
         {/* Meta selectors & status */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#E7E5E0] dark:border-stone-800">
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Task ID */}
-            <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-stone-700">
               {formatTaskId(task.id)}
             </span>
 
@@ -197,7 +225,7 @@ export default function TaskDetails({
                 value={task.category}
                 onChange={(e) => onUpdateTask(task.id, { category: e.target.value })}
                 aria-label="Task category"
-                className="appearance-none pl-7 pr-8 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                className="appearance-none pl-7 pr-8 py-1 rounded-xl text-xs font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-transparent focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
               >
                 {TASK_CATEGORIES.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -205,7 +233,7 @@ export default function TaskDetails({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3 h-3 text-slate-400 absolute right-3 pointer-events-none" />
+              <ChevronDown className="w-3 h-3 text-stone-400 absolute right-3 pointer-events-none" />
             </div>
 
             {/* Priority Selector */}
@@ -214,7 +242,7 @@ export default function TaskDetails({
                 value={task.priority}
                 onChange={(e) => onUpdateTask(task.id, { priority: e.target.value })}
                 aria-label="Task priority"
-                className={`appearance-none pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer ${priorityConfig.badgeClass}`}
+                className={`appearance-none pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer ${priorityConfig.badgeClass}`}
               >
                 {TASK_PRIORITIES.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -228,13 +256,13 @@ export default function TaskDetails({
 
           {/* Quick status selector */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Status:</span>
+            <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Status:</span>
             <div className="relative inline-flex items-center">
               <select
                 value={task.status}
                 onChange={(e) => onUpdateTask(task.id, { status: e.target.value })}
                 aria-label="Task status"
-                className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
               >
                 {TASK_STATUSES.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -242,7 +270,7 @@ export default function TaskDetails({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3.5 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
             </div>
           </div>
         </div>
@@ -254,11 +282,11 @@ export default function TaskDetails({
             <div className="flex items-center justify-between gap-2 mb-1">
               <label
                 htmlFor="task-title-input"
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+                className="text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500"
               >
                 Task Title
               </label>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+              <span className="text-[11px] text-stone-400 dark:text-stone-500">
                 Created on {formatDate(task.createdAt || '2026-11-10')}
                 {task.updatedAt && ' • Updated recently'}
               </span>
@@ -270,7 +298,7 @@ export default function TaskDetails({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Enter task title..."
-              className="w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B]"
             />
           </div>
 
@@ -278,7 +306,7 @@ export default function TaskDetails({
           <div
             role="tablist"
             aria-label="Task sections"
-            className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5"
+            className="flex flex-wrap items-center gap-2 border-b border-[#E7E5E0] dark:border-stone-800 pb-2.5"
           >
             <button
               type="button"
@@ -287,8 +315,8 @@ export default function TaskDetails({
               onClick={() => setActiveTab('details')}
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'details'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -302,8 +330,8 @@ export default function TaskDetails({
               onClick={() => setActiveTab('subtasks')}
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'subtasks'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
               }`}
             >
               <CheckSquare className="w-3.5 h-3.5" />
@@ -312,7 +340,7 @@ export default function TaskDetails({
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'subtasks'
                     ? 'bg-white/20 text-white'
-                    : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    : 'bg-[#FFFDF9] dark:bg-stone-700 text-stone-600 dark:text-stone-300'
                 }`}
               >
                 {task.subtasks ? task.subtasks.length : 0}
@@ -326,8 +354,8 @@ export default function TaskDetails({
               onClick={() => setActiveTab('comments')}
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'comments'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5" />
@@ -336,7 +364,7 @@ export default function TaskDetails({
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'comments'
                     ? 'bg-white/20 text-white'
-                    : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    : 'bg-[#FFFDF9] dark:bg-stone-700 text-stone-600 dark:text-stone-300'
                 }`}
               >
                 {task.comments ? task.comments.length : 0}
@@ -350,7 +378,7 @@ export default function TaskDetails({
               <div>
                 <label
                   htmlFor="task-description-input"
-                  className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1"
+                  className="text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 block mb-1"
                 >
                   Description
                 </label>
@@ -360,37 +388,156 @@ export default function TaskDetails({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Write detailed description or notes for this task..."
-                  className="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 leading-relaxed placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none"
+                  className="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-700 dark:text-stone-200 leading-relaxed placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] resize-none"
                 />
               </div>
 
               {/* Attributes Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                {/* Due Date */}
-                <div className="p-3 rounded-2xl bg-slate-50/60 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800/60">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E7E5E0] dark:border-stone-800">
+                {/* Due Date (opens directly below button) */}
+                <div className="p-3 rounded-2xl bg-[#FAF8F4] dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60">
                   <label
                     htmlFor="task-duedate-input"
-                    className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block"
+                    className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 block"
                   >
                     Due Date
                   </label>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-indigo-500 shrink-0" />
-                    <input
+                  <div ref={datePickerRef} className="relative mt-1.5">
+                    <button
                       id="task-duedate-input"
-                      type="date"
-                      value={dueDate}
-                      onChange={(e) => setDueDate(e.target.value)}
-                      className="flex-1 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                    />
+                      type="button"
+                      onClick={() => {
+                        if (!isDatePickerOpen && dueDate) {
+                          const parsed = new Date(`${dueDate}T00:00:00`);
+                          if (!Number.isNaN(parsed.getTime())) {
+                            setCalendarMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+                          }
+                        }
+                        setIsDatePickerOpen((prev) => !prev);
+                      }}
+                      aria-expanded={isDatePickerOpen}
+                      aria-label="Select due date"
+                      className="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-[#FFFDF9] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
+                    >
+                      <span className={dueDate ? '' : 'text-stone-400 font-normal'}>
+                        {dueDate ? formatDate(dueDate) : 'Select due date'}
+                      </span>
+                      <Calendar className="w-4 h-4 text-[#C86D3B] dark:text-amber-400 shrink-0" />
+                    </button>
+
+                    {isDatePickerOpen && (() => {
+                      const year = calendarMonth.getFullYear();
+                      const month = calendarMonth.getMonth();
+                      const firstDay = new Date(year, month, 1).getDay();
+                      const daysInMonth = new Date(year, month + 1, 0).getDate();
+                      const monthLabel = calendarMonth.toLocaleDateString('en-US', {
+                        month: 'long',
+                        year: 'numeric',
+                      });
+                      const todayStr = new Date().toISOString().slice(0, 10);
+                      const cells = [
+                        ...Array.from({ length: firstDay }, () => null),
+                        ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+                      ];
+
+                      return (
+                        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-700 shadow-xl p-3 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <button
+                            type="button"
+                            onClick={() => setCalendarMonth(new Date(year, month - 1, 1))}
+                            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-[#EFECE6] dark:text-stone-400 dark:hover:text-stone-100 dark:hover:bg-stone-800 transition"
+                            aria-label="Previous month"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <span className="text-xs font-bold text-stone-800 dark:text-stone-100">
+                            {monthLabel}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setCalendarMonth(new Date(year, month + 1, 1))}
+                            className="p-1.5 rounded-lg text-stone-500 hover:text-stone-800 hover:bg-[#EFECE6] dark:text-stone-400 dark:hover:text-stone-100 dark:hover:bg-stone-800 transition"
+                            aria-label="Next month"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-7 gap-1 text-center">
+                          {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
+                            <span
+                              key={day}
+                              className="text-[10px] font-bold text-stone-400 dark:text-stone-500 py-1"
+                            >
+                              {day}
+                            </span>
+                          ))}
+                          {cells.map((day, idx) => {
+                            if (!day) return <span key={`empty-${idx}`} />;
+                            const mm = String(month + 1).padStart(2, '0');
+                            const dd = String(day).padStart(2, '0');
+                            const dateStr = `${year}-${mm}-${dd}`;
+                            const isSelected = dueDate === dateStr;
+                            const isToday = todayStr === dateStr;
+
+                            return (
+                              <button
+                                key={dateStr}
+                                type="button"
+                                onClick={() => {
+                                  setDueDate(dateStr);
+                                  setIsDatePickerOpen(false);
+                                }}
+                                className={`h-8 w-8 mx-auto rounded-lg text-xs font-semibold transition ${
+                                  isSelected
+                                    ? 'bg-[#C86D3B] text-white shadow-xs'
+                                    : isToday
+                                    ? 'bg-[#EFECE6] text-[#C86D3B] dark:bg-stone-800 dark:text-amber-400'
+                                    : 'text-stone-700 dark:text-stone-200 hover:bg-[#EFECE6] dark:hover:bg-stone-800'
+                                }`}
+                              >
+                                {day}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-[#E7E5E0] dark:border-stone-800">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDueDate('');
+                              setIsDatePickerOpen(false);
+                            }}
+                            className="text-[11px] font-semibold text-stone-500 hover:text-rose-600 dark:text-stone-400 px-2 py-1 rounded-lg hover:bg-[#EFECE6] dark:hover:bg-stone-800 transition"
+                          >
+                            Clear
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const now = new Date();
+                              setDueDate(now.toISOString().slice(0, 10));
+                              setCalendarMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                              setIsDatePickerOpen(false);
+                            }}
+                            className="text-[11px] font-semibold text-[#C86D3B] dark:text-amber-400 px-2 py-1 rounded-lg hover:bg-[#EFECE6] dark:hover:bg-stone-800 transition"
+                          >
+                            Today
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                   </div>
                 </div>
 
                 {/* Tags */}
-                <div className="p-3 rounded-2xl bg-slate-50/60 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800/60">
+                <div className="p-3 rounded-2xl bg-slate-50/60 dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60">
                   <label
                     htmlFor="task-tags-input"
-                    className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block"
+                    className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 block"
                   >
                     Tags (comma separated)
                   </label>
@@ -400,14 +547,14 @@ export default function TaskDetails({
                     value={tagsInput}
                     onChange={(e) => setTagsInput(e.target.value)}
                     placeholder="e.g. UI, Figma, Sprint"
-                    className="mt-1.5 w-full px-3 py-1.5 text-xs font-medium rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="mt-1.5 w-full px-3 py-1.5 text-xs font-medium rounded-xl bg-[#FFFDF9] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20"
                   />
                   {parsedTags.length > 0 && (
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {parsedTags.map((tag, idx) => (
                         <span
                           key={idx}
-                          className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300"
+                          className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#FFFDF9] dark:bg-stone-700 border border-[#E7E5E0] dark:border-stone-600 text-stone-600 dark:text-stone-300"
                         >
                           #{tag}
                         </span>
@@ -425,19 +572,19 @@ export default function TaskDetails({
           <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <CheckSquare className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              <CheckSquare className="w-4 h-4 text-[#C86D3B] dark:text-amber-400" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300">
                 Subtasks ({task.subtasks ? task.subtasks.length : 0})
               </h3>
               {task.subtasks && task.subtasks.length > 0 && (
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
                   · {task.subtasks.filter((s) => s.completed || s.status === 'done').length} of {task.subtasks.length} completed
                 </span>
               )}
             </div>
             <Link
               to={`/task/${task.id}/subtask/new`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#C86D3B] hover:bg-[#B45D2E] transition"
             >
               <Plus className="w-3.5 h-3.5" />
               Add Subtask
@@ -454,7 +601,7 @@ export default function TaskDetails({
               return (
                 <div
                   key={column.id}
-                  className="rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60 p-2.5 flex flex-col gap-2"
+                  className="rounded-2xl bg-slate-50/80 dark:bg-stone-800/40 border border-stone-200/70 dark:border-stone-700/60 p-2.5 flex flex-col gap-2"
                 >
                   {/* Column Header */}
                   <div className="flex items-center justify-between px-1 py-0.5">
@@ -463,7 +610,7 @@ export default function TaskDetails({
                     >
                       {column.label}
                     </span>
-                    <span className="text-[11px] font-bold text-slate-400 dark:text-slate-500">
+                    <span className="text-[11px] font-bold text-stone-400 dark:text-stone-500">
                       {columnSubtasks.length}
                     </span>
                   </div>
@@ -477,54 +624,90 @@ export default function TaskDetails({
                         return (
                           <div
                             key={subtask.id}
-                            className="rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-700/60 p-2.5 shadow-xs hover:border-indigo-300 dark:hover:border-indigo-700 transition space-y-2"
+                            onClick={() => navigate(`/task/${task.id}/subtask/${subtask.id}`)}
+                            className="group/card rounded-xl bg-[#FFFDF9] dark:bg-stone-900/90 border border-[#E7E5E0] dark:border-stone-700/60 p-2.5 shadow-xs hover:border-[#C86D3B]/50 dark:hover:border-amber-600/50 transition space-y-2 cursor-pointer"
                           >
                             <div className="flex items-start gap-2">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  onToggleSubtask && onToggleSubtask(task.id, subtask.id)
-                                }
-                                className="mt-0.5 text-slate-400 hover:text-indigo-600 transition shrink-0"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleSubtask?.(task.id, subtask.id);
+                                }}
+                                className="mt-0.5 text-stone-400 hover:text-[#C86D3B] transition shrink-0"
                                 title={isDone ? 'Mark as To Do' : 'Mark as Done'}
                               >
                                 {isDone ? (
                                   <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                                 ) : (
-                                  <Square className="w-4 h-4 text-slate-300 dark:text-slate-600" />
+                                  <Square className="w-4 h-4 text-stone-300 dark:text-stone-600" />
                                 )}
                               </button>
-                              <Link
-                                to={`/task/${task.id}/subtask/${subtask.id}`}
-                                className="min-w-0 flex-1 group/link"
-                              >
-                                <span className="text-xs font-semibold block text-slate-800 dark:text-slate-200 group-hover/link:text-indigo-600 dark:group-hover/link:text-indigo-400 transition">
+                              <div className="min-w-0 flex-1">
+                                <span className="text-xs font-semibold block text-stone-800 dark:text-stone-200 group-hover/card:text-[#C86D3B] dark:group-hover/card:text-amber-400 transition">
                                   {subtask.title}
                                 </span>
                                 {subtask.description && (
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1">
                                     {subtask.description}
                                   </p>
                                 )}
-                              </Link>
+                              </div>
                             </div>
 
-                            {/* Compact Assignee Badge */}
-                            <div className="flex flex-wrap items-center gap-1 pt-1">
+                            {/* Compact Assignee Badge & Status Stepper */}
+                            <div className="flex items-center justify-between gap-1.5 pt-1">
                               <span
-                                className="inline-flex items-center justify-center w-24 h-5 px-2 text-[10px] font-semibold rounded-full bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 whitespace-nowrap truncate"
+                                className="inline-flex items-center justify-center max-w-[100px] h-6 px-2 text-[10px] font-semibold rounded-full bg-[#EFECE6] text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300 border border-[#E7E5E0] dark:border-amber-800 whitespace-nowrap truncate"
                                 title={subtask.assignee || 'Unassigned'}
                               >
                                 <span className="truncate">
                                   👤 {subtask.assignee ? subtask.assignee : 'Unassigned'}
                                 </span>
                               </span>
+
+                              {onUpdateSubtask && (
+                                <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+                                  {column.id === 'todo' && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onUpdateSubtask(task.id, subtask.id, { status: 'in_progress' })
+                                      }
+                                      title="Move to In Progress"
+                                      className="inline-flex h-6 items-center justify-center gap-1 px-2 rounded-lg text-[10px] font-semibold text-stone-700 dark:text-stone-200 bg-[#EFECE6] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 hover:bg-[#E5E0D8] dark:hover:bg-stone-700 transition shadow-xs"
+                                    >
+                                      To Do <ArrowRight className="w-3 h-3" />
+                                    </button>
+                                  )}
+
+                                  {column.id === 'in_progress' && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onUpdateSubtask(task.id, subtask.id, { status: 'done' })
+                                      }
+                                      title="Mark as Completed"
+                                      className="inline-flex h-6 items-center justify-center gap-1 px-2 rounded-lg text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 hover:bg-amber-200/70 dark:hover:bg-amber-900/60 transition shadow-xs"
+                                    >
+                                      In Progress <CheckCircle2 className="w-3 h-3" />
+                                    </button>
+                                  )}
+
+                                  {column.id === 'done' && (
+                                    <span className="inline-flex h-6 items-center justify-center gap-1 px-2 rounded-lg text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800">
+                                      <CheckCircle2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                      Done
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
                         );
                       })
                     ) : (
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center py-4">
+                      <p className="text-[11px] text-stone-400 dark:text-stone-500 text-center py-4">
                         No subtasks
                       </p>
                     )}

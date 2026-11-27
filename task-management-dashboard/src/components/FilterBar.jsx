@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { Filter, ArrowUpDown, Kanban, Table, RotateCcw, ChevronDown } from 'lucide-react';
 import { TASK_STATUSES, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 
@@ -28,16 +28,16 @@ export default function FilterBar({
   totalCount,
 }) {
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
+    <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-800 rounded-2xl p-4 shadow-xs space-y-3 sm:space-y-0 sm:flex sm:items-center sm:justify-between sm:gap-4">
       {/* Left side: View switcher & Filter Dropdowns */}
       <div className="flex flex-wrap items-center gap-2.5">
         {/* Board vs Table View Toggle */}
-        <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700/60">
+        <div className="flex items-center bg-[#EFECE6] dark:bg-stone-800 p-1 rounded-xl border border-[#E7E5E0] dark:border-stone-700/60">
           <button
             onClick={() => onViewModeChange('board')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${viewMode === 'board'
-              ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              ? 'bg-[#FFFDF9] dark:bg-stone-900 text-[#C86D3B] dark:text-amber-400 shadow-xs'
+              : 'text-stone-600 hover:text-stone-900 dark:hover:text-stone-200'
               }`}
           >
             <Kanban className="w-3.5 h-3.5" />
@@ -46,8 +46,8 @@ export default function FilterBar({
           <button
             onClick={() => onViewModeChange('list')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${viewMode === 'list'
-              ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              ? 'bg-[#FFFDF9] dark:bg-stone-900 text-[#C86D3B] dark:text-amber-400 shadow-xs'
+              : 'text-stone-600 hover:text-stone-900 dark:hover:text-stone-200'
               }`}
           >
             <Table className="w-3.5 h-3.5" />
@@ -60,7 +60,7 @@ export default function FilterBar({
           <select
             value={statusFilter}
             onChange={(e) => onStatusChange(e.target.value)}
-            className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+            className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700/80 bg-[#FAF8F4] dark:bg-stone-800 text-xs font-medium text-stone-700 dark:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
           >
             <option value="all">All Statuses</option>
             {TASK_STATUSES.map((s) => (
@@ -69,7 +69,7 @@ export default function FilterBar({
               </option>
             ))}
           </select>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3.5 pointer-events-none" />
+          <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
         </div>
 
         {/* Priority Filter */}
@@ -77,7 +77,7 @@ export default function FilterBar({
           <select
             value={priorityFilter}
             onChange={(e) => onPriorityChange(e.target.value)}
-            className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+            className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700/80 bg-[#FAF8F4] dark:bg-stone-800 text-xs font-medium text-stone-700 dark:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
           >
             <option value="all">All Priorities</option>
             {TASK_PRIORITIES.map((p) => (
@@ -86,7 +86,7 @@ export default function FilterBar({
               </option>
             ))}
           </select>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3.5 pointer-events-none" />
+          <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
         </div>
 
         {/* Category Filter */}
@@ -94,7 +94,7 @@ export default function FilterBar({
           <select
             value={categoryFilter}
             onChange={(e) => onCategoryChange(e.target.value)}
-            className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+            className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700/80 bg-[#FAF8F4] dark:bg-stone-800 text-xs font-medium text-stone-700 dark:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
           >
             <option value="all">All Categories</option>
             {TASK_CATEGORIES.map((c) => (
@@ -103,7 +103,7 @@ export default function FilterBar({
               </option>
             ))}
           </select>
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3.5 pointer-events-none" />
+          <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
         </div>
 
         {/* Reset Filter Button */}
@@ -120,26 +120,26 @@ export default function FilterBar({
       </div>
 
       {/* Right side: Sorting & Count */}
-      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
-        <span className="text-xs text-slate-500 dark:text-slate-400">
-          Showing <span className="font-semibold text-slate-800 dark:text-slate-200">{filteredCount}</span> of {totalCount} tasks
+      <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#E7E5E0] dark:border-stone-800">
+        <span className="text-xs text-stone-500 dark:text-stone-400">
+          Showing <span className="font-semibold text-stone-800 dark:text-stone-200">{filteredCount}</span> of {totalCount} tasks
         </span>
 
         {/* Sort by Due Date */}
-        <div className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-          <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <div className="flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-300">
+          <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
           <div className="relative inline-flex items-center">
             <select
               value={sortBy}
               onChange={(e) => onSortChange(e.target.value)}
-              className="appearance-none pl-2.5 pr-8 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+              className="appearance-none pl-2.5 pr-8 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700/80 bg-[#FAF8F4] dark:bg-stone-800 text-xs font-medium text-stone-700 dark:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
             >
               <option value="due_date_asc">Due Date (Earliest first)</option>
               <option value="due_date_desc">Due Date (Latest first)</option>
               <option value="priority">Priority (High to Low)</option>
               <option value="title_asc">Title (A - Z)</option>
             </select>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3 pointer-events-none" />
           </div>
         </div>
       </div>

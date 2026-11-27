@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -72,18 +72,18 @@ export default function SubtaskDetails({
   if (!task || !subtask) {
     return (
       <div className="max-w-2xl mx-auto py-16 text-center">
-        <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 mx-auto flex items-center justify-center mb-4">
+        <div className="w-16 h-16 rounded-2xl bg-[#EFECE6] dark:bg-stone-800 text-stone-400 mx-auto flex items-center justify-center mb-4">
           <FolderOpen className="w-8 h-8" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+        <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">
           Subtask Not Found
         </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+        <p className="text-sm text-stone-500 dark:text-stone-400 mt-2">
           The subtask you are looking for may have been deleted or moved.
         </p>
         <Link
           to={task ? `/task/${task.id}` : '/'}
-          className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition"
+          className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C86D3B] hover:bg-[#B45D2E] transition"
         >
           <ArrowLeft className="w-4 h-4" />
           {task ? 'Back to Task' : 'Back to Dashboard'}
@@ -100,7 +100,7 @@ export default function SubtaskDetails({
     TASK_PRIORITIES.find((p) => p.id === currentPriority) || TASK_PRIORITIES[1];
   const categoryConfig = TASK_CATEGORIES.find((c) => c.id === currentCategory) || {
     label: currentCategory,
-    dotColor: 'bg-indigo-500',
+    dotColor: 'bg-[#EFECE6]0',
   };
 
   const hasUnsavedChanges =
@@ -132,7 +132,7 @@ export default function SubtaskDetails({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           to={`/task/${task.id}`}
-          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 shadow-xs hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400 dark:hover:border-indigo-800 transition-all duration-200"
+          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFDF9] dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-xs sm:text-sm font-semibold text-stone-600 dark:text-stone-300 shadow-xs hover:bg-[#EFECE6] hover:text-[#C86D3B] hover:border-indigo-200 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400 dark:hover:border-indigo-800 transition-all duration-200"
         >
           <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-1" />
           <span>Back to {task.title}</span>
@@ -148,7 +148,7 @@ export default function SubtaskDetails({
             type="button"
             onClick={handleSaveSubtask}
             disabled={!title.trim() || !hasUnsavedChanges}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 transition"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#C86D3B] hover:bg-[#B45D2E] disabled:opacity-50 transition"
           >
             <Save className="w-3.5 h-3.5" />
             Save Changes
@@ -165,12 +165,12 @@ export default function SubtaskDetails({
       </div>
 
       {/* Main Subtask Card */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
+      <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
         {/* Meta selectors & status */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#E7E5E0] dark:border-stone-800">
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Parent Task ID + Subtask tag */}
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-stone-700">
               {formatTaskId(task.id)} / Subtask
             </span>
 
@@ -186,7 +186,7 @@ export default function SubtaskDetails({
                   onUpdateSubtask(task.id, subtask.id, { category: e.target.value })
                 }
                 aria-label="Subtask category"
-                className="appearance-none pl-7 pr-8 py-1 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                className="appearance-none pl-7 pr-8 py-1 rounded-xl text-xs font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-transparent focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
               >
                 {TASK_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -194,7 +194,7 @@ export default function SubtaskDetails({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3 h-3 text-slate-400 absolute right-3 pointer-events-none" />
+              <ChevronDown className="w-3 h-3 text-stone-400 absolute right-3 pointer-events-none" />
             </div>
 
             {/* Priority selector */}
@@ -206,7 +206,7 @@ export default function SubtaskDetails({
                   onUpdateSubtask(task.id, subtask.id, { priority: e.target.value })
                 }
                 aria-label="Subtask priority"
-                className={`appearance-none pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer ${priorityConfig.badgeClass}`}
+                className={`appearance-none pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer ${priorityConfig.badgeClass}`}
               >
                 {TASK_PRIORITIES.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -220,7 +220,7 @@ export default function SubtaskDetails({
 
           {/* Quick status selector */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
               Status:
             </span>
             <div className="relative inline-flex items-center">
@@ -231,7 +231,7 @@ export default function SubtaskDetails({
                   onUpdateSubtask(task.id, subtask.id, { status: e.target.value })
                 }
                 aria-label="Subtask status"
-                className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
+                className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
               >
                 {TASK_STATUSES.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -239,7 +239,7 @@ export default function SubtaskDetails({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3.5 pointer-events-none" />
+              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
             </div>
           </div>
         </div>
@@ -249,7 +249,7 @@ export default function SubtaskDetails({
           <div>
             <label
               htmlFor="subtask-title-input"
-              className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1"
+              className="text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 block mb-1"
             >
               Subtask Title
             </label>
@@ -260,7 +260,7 @@ export default function SubtaskDetails({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Enter subtask title..."
-              className="w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+              className="w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B]"
             />
           </div>
 
@@ -268,7 +268,7 @@ export default function SubtaskDetails({
           <div
             role="tablist"
             aria-label="Subtask sections"
-            className="flex flex-wrap items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2.5"
+            className="flex flex-wrap items-center gap-2 border-b border-[#E7E5E0] dark:border-stone-800 pb-2.5"
           >
             <button
               type="button"
@@ -277,8 +277,8 @@ export default function SubtaskDetails({
               onClick={() => setActiveTab('details')}
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'details'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -292,8 +292,8 @@ export default function SubtaskDetails({
               onClick={() => setActiveTab('comments')}
               className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                 activeTab === 'comments'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5" />
@@ -302,7 +302,7 @@ export default function SubtaskDetails({
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'comments'
                     ? 'bg-white/20 text-white'
-                    : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                    : 'bg-[#FFFDF9] dark:bg-stone-700 text-stone-600 dark:text-stone-300'
                 }`}
               >
                 {subtask.comments ? subtask.comments.length : 0}
@@ -315,7 +315,7 @@ export default function SubtaskDetails({
               <div>
                 <label
                   htmlFor="subtask-description-input"
-                  className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1"
+                  className="text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 block mb-1"
                 >
                   Description
                 </label>
@@ -325,13 +325,13 @@ export default function SubtaskDetails({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Enter detailed notes or description for this subtask..."
-                  className="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 leading-relaxed placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 resize-none"
+                  className="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-700 dark:text-stone-200 leading-relaxed placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] resize-none"
                 />
               </div>
 
               {/* Assignee */}
-              <div className="p-3 rounded-2xl bg-slate-50/60 dark:bg-slate-800/30 border border-slate-100 dark:border-slate-800/60">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="p-3 rounded-2xl bg-slate-50/60 dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
                   Assignee
                 </span>
                 <div className="mt-1.5 flex items-center gap-2">
@@ -344,7 +344,7 @@ export default function SubtaskDetails({
                         onUpdateSubtask(task.id, subtask.id, { assignee: e.target.value })
                       }
                       aria-label="Subtask assignee"
-                      className="w-full appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 outline-none cursor-pointer"
+                      className="w-full appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-semibold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 outline-none cursor-pointer"
                     >
                       <option value="">Unassigned</option>
                       {(teamMembers || []).map((m) => (
@@ -353,7 +353,7 @@ export default function SubtaskDetails({
                         </option>
                       ))}
                     </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
               </div>

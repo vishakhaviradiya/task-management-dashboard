@@ -12,24 +12,24 @@ import { Layers, Clock, CheckCircle2, ListTodo } from 'lucide-react';
 export default function StatCard({ type, label, count, onClick, isActive }) {
   const configs = {
     total: {
-      icon: <Layers className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />,
-      bg: 'bg-indigo-50/70 dark:bg-indigo-950/40 border-indigo-200/60 dark:border-indigo-800/40',
-      activeRing: 'ring-2 ring-indigo-500 shadow-indigo-100 dark:shadow-none',
+      icon: <Layers className="w-5 h-5 text-[#C86D3B] dark:text-amber-400" />,
+      bg: 'bg-[#FFFDF9] dark:bg-stone-900 border-[#E7E5E0] dark:border-stone-800',
+      activeRing: 'ring-2 ring-[#C86D3B] shadow-amber-100 dark:shadow-none',
     },
     todo: {
-      icon: <ListTodo className="w-5 h-5 text-purple-600 dark:text-purple-400" />,
-      bg: 'bg-purple-50/70 dark:bg-purple-950/40 border-purple-200/60 dark:border-purple-800/40',
-      activeRing: 'ring-2 ring-purple-500 shadow-purple-100 dark:shadow-none',
+      icon: <ListTodo className="w-5 h-5 text-stone-600 dark:text-stone-300" />,
+      bg: 'bg-[#FAF8F4] dark:bg-stone-900 border-[#E7E5E0] dark:border-stone-800',
+      activeRing: 'ring-2 ring-stone-500 shadow-stone-200 dark:shadow-none',
     },
     in_progress: {
-      icon: <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" />,
-      bg: 'bg-blue-50/70 dark:bg-blue-950/40 border-blue-200/60 dark:border-blue-800/40',
-      activeRing: 'ring-2 ring-blue-500 shadow-blue-100 dark:shadow-none',
+      icon: <Clock className="w-5 h-5 text-amber-700 dark:text-amber-400" />,
+      bg: 'bg-amber-50/50 dark:bg-amber-950/30 border-amber-200/70 dark:border-amber-800/40',
+      activeRing: 'ring-2 ring-amber-600 shadow-amber-100 dark:shadow-none',
     },
     done: {
-      icon: <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />,
-      bg: 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200/60 dark:border-emerald-800/40',
-      activeRing: 'ring-2 ring-emerald-500 shadow-emerald-100 dark:shadow-none',
+      icon: <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />,
+      bg: 'bg-emerald-50/50 dark:bg-emerald-950/30 border-emerald-200/70 dark:border-emerald-800/40',
+      activeRing: 'ring-2 ring-emerald-600 shadow-emerald-100 dark:shadow-none',
     },
   };
 
@@ -40,27 +40,27 @@ export default function StatCard({ type, label, count, onClick, isActive }) {
       type="button"
       onClick={onClick}
       aria-pressed={Boolean(isActive)}
-      className={`group w-full p-4 text-left rounded-2xl border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+      className={`group w-full p-3 text-left rounded-2xl border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C86D3B] ${
         current.bg
       } ${
         isActive
           ? current.activeRing
-          : 'hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg dark:hover:border-indigo-600/50'
-      } shadow-sm`}
+          : 'hover:-translate-y-1 hover:border-[#C86D3B]/50 hover:shadow-md dark:hover:border-amber-600/50'
+      } shadow-xs`}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        <span className="text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
           {label}
         </span>
-        <div className="p-2 rounded-xl bg-white/80 dark:bg-slate-900/80 shadow-xs transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+        <div className="p-1.5 rounded-xl bg-[#EFECE6]/70 dark:bg-stone-800 shadow-xs transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
           {current.icon}
         </div>
       </div>
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+      <div className="mt-2 flex items-baseline gap-2">
+        <span className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
           {count}
         </span>
-        <span className="text-xs text-slate-500 dark:text-slate-400">
+        <span className="text-xs text-stone-500 dark:text-stone-400">
           tasks
         </span>
       </div>

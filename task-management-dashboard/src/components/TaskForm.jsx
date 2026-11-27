@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { X, Calendar, Tag, AlertCircle, ChevronDown } from 'lucide-react';
 import {
   TASK_STATUSES,
@@ -123,28 +123,28 @@ export default function TaskForm({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 dark:bg-slate-950/70 backdrop-blur-sm overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 dark:bg-stone-950/70 backdrop-blur-sm overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 transform transition-all my-8 animate-scale-up"
+        className="w-full max-w-lg bg-[#FFFDF9] dark:bg-stone-900 rounded-3xl shadow-2xl border border-[#E7E5E0] dark:border-stone-800 p-6 sm:p-8 transform transition-all my-8 animate-scale-up"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E7E5E0] dark:border-stone-800">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">
               {isEditing ? 'Edit Task' : 'Create New Task'}
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
               {isEditing ? 'Update task attributes and details' : 'Organize and assign your next milestone'}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            className="p-2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 rounded-xl hover:bg-[#EFECE6] dark:hover:bg-stone-800 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -154,7 +154,7 @@ export default function TaskForm({
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {/* Task Title */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
               Task Title <span className="text-rose-500">*</span>
             </label>
             <input
@@ -164,10 +164,10 @@ export default function TaskForm({
               onChange={handleChange}
               onBlur={handleBlur}
               placeholder="What needs to be done?"
-              className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 ${
+              className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 ${
                 errors.title && touched.title
                   ? 'border-rose-300 ring-rose-200 dark:border-rose-700 dark:ring-rose-950'
-                  : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:ring-indigo-200 dark:focus:ring-indigo-950'
+                  : 'border-[#E7E5E0] dark:border-stone-700 focus:border-[#C86D3B] focus:ring-indigo-200 dark:focus:ring-indigo-950'
               }`}
             />
             {errors.title && touched.title && (
@@ -179,7 +179,7 @@ export default function TaskForm({
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
               Description
             </label>
             <textarea
@@ -188,17 +188,17 @@ export default function TaskForm({
               onChange={handleChange}
               rows={3}
               placeholder="Add key objectives, links, or notes..."
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-normal bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:border-indigo-500 focus:ring-indigo-200 dark:focus:ring-indigo-950 resize-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-normal bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:border-[#C86D3B] focus:ring-indigo-200 dark:focus:ring-indigo-950 resize-none"
             />
           </div>
 
           {/* Assignees */}
           <div>
-            <label htmlFor="task-assignee" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            <label htmlFor="task-assignee" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300">
               Assign to team
             </label>
             {teamMembers.length === 0 ? (
-              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+              <p className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 text-xs text-stone-500 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-400">
                 No team members available. Add members from the Team Members page.
               </p>
             ) : (
@@ -207,7 +207,7 @@ export default function TaskForm({
                   id="task-assignee"
                   value={formData.assignees[0] || ''}
                   onChange={(event) => handleAssigneeChange(event.target.value)}
-                  className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-9 text-sm font-medium text-slate-900 transition focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:focus:ring-indigo-950 cursor-pointer"
+                  className="w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 pr-9 text-sm font-medium text-stone-900 transition focus:border-[#C86D3B] focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100 dark:focus:ring-indigo-950 cursor-pointer"
                 >
                   <option value="">Unassigned</option>
                   {teamMembers.map((member) => (
@@ -216,7 +216,7 @@ export default function TaskForm({
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
               </div>
             )}
           </div>
@@ -224,7 +224,7 @@ export default function TaskForm({
           {/* Category & Priority Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Category <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
@@ -232,7 +232,7 @@ export default function TaskForm({
                   name="category"
                   value={formData.category}
                   onChange={handleChange}
-                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
                 >
                   {TASK_CATEGORIES.map((cat) => (
                     <option key={cat.id} value={cat.id}>
@@ -240,12 +240,12 @@ export default function TaskForm({
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Priority <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
@@ -253,7 +253,7 @@ export default function TaskForm({
                   name="priority"
                   value={formData.priority}
                   onChange={handleChange}
-                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
                 >
                   {TASK_PRIORITIES.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -261,7 +261,7 @@ export default function TaskForm({
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
           </div>
@@ -269,7 +269,7 @@ export default function TaskForm({
           {/* Status & Due Date Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Status <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
@@ -277,7 +277,7 @@ export default function TaskForm({
                   name="status"
                   value={formData.status}
                   onChange={handleChange}
-                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
                 >
                   {TASK_STATUSES.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -285,12 +285,12 @@ export default function TaskForm({
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Due Date <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
@@ -300,10 +300,10 @@ export default function TaskForm({
                   value={formData.dueDate}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 transition focus:outline-none focus:ring-2 ${
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 ${
                     errors.dueDate && touched.dueDate
                       ? 'border-rose-300 ring-rose-200 dark:border-rose-700 dark:ring-rose-950'
-                      : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500 focus:ring-indigo-200 dark:focus:ring-indigo-950'
+                      : 'border-[#E7E5E0] dark:border-stone-700 focus:border-[#C86D3B] focus:ring-indigo-200 dark:focus:ring-indigo-950'
                   }`}
                 />
               </div>
@@ -316,17 +316,17 @@ export default function TaskForm({
           </div>
 
           {/* Action Buttons */}
-          <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#E7E5E0] dark:border-stone-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold text-stone-600 dark:text-stone-400 hover:bg-[#EFECE6] dark:hover:bg-stone-800 transition"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 shadow-md shadow-indigo-500/25 transition"
+              className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#C86D3B] hover:bg-[#B45D2E] active:bg-[#9E4F24] shadow-md shadow-indigo-500/25 transition"
             >
               {isEditing ? 'Save Changes' : 'Save Task'}
             </button>

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 
 /**
@@ -16,19 +16,19 @@ export default function Toast({ toast, onClose }) {
 
   const typeConfig = {
     success: {
-      icon: <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />,
-      style: 'border-emerald-500/40 bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 shadow-2xl shadow-emerald-500/15 ring-1 ring-emerald-500/20',
+      icon: <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />,
+      style: 'border-emerald-500/40 bg-[#FFFDF9]/95 dark:bg-stone-900/95 text-stone-800 dark:text-stone-100 shadow-2xl shadow-emerald-500/10 ring-1 ring-emerald-500/20',
       badge: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
     },
     error: {
-      icon: <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />,
-      style: 'border-rose-500/40 bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 shadow-2xl shadow-rose-500/15 ring-1 ring-rose-500/20',
+      icon: <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />,
+      style: 'border-rose-500/40 bg-[#FFFDF9]/95 dark:bg-stone-900/95 text-stone-800 dark:text-stone-100 shadow-2xl shadow-rose-500/10 ring-1 ring-rose-500/20',
       badge: 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300',
     },
     info: {
-      icon: <Info className="w-5 h-5 text-indigo-500 shrink-0 mt-0.5" />,
-      style: 'border-indigo-500/40 bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-slate-100 shadow-2xl shadow-indigo-500/15 ring-1 ring-indigo-500/20',
-      badge: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300',
+      icon: <Info className="w-5 h-5 text-[#C86D3B] shrink-0 mt-0.5" />,
+      style: 'border-[#C86D3B]/40 bg-[#FFFDF9]/95 dark:bg-stone-900/95 text-stone-800 dark:text-stone-100 shadow-2xl shadow-[#C86D3B]/10 ring-1 ring-[#C86D3B]/20',
+      badge: 'bg-[#EFECE6] text-[#C86D3B] dark:bg-amber-950 dark:text-amber-300',
     },
   };
 
@@ -44,18 +44,18 @@ export default function Toast({ toast, onClose }) {
       >
         {current.icon}
         <div className="flex-1 min-w-0">
-          <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">
+          <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-stone-900 dark:text-stone-100">
             {toast.title}
           </h4>
           {toast.message && (
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+            <p className="text-xs text-stone-600 dark:text-stone-300 mt-0.5 leading-relaxed">
               {toast.message}
             </p>
           )}
         </div>
         <button
           onClick={onClose}
-          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0"
+          className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 p-1 rounded-lg hover:bg-[#EFECE6] dark:hover:bg-stone-800 transition shrink-0"
           aria-label="Close notification"
         >
           <X className="w-4 h-4" />

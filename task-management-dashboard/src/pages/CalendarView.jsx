@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { formatTaskId, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
@@ -34,12 +34,12 @@ const DUE_HIGHLIGHTS = {
 
 const WORKLOAD_CELL_STYLES = {
   0: {
-    current: 'bg-white dark:bg-slate-900',
-    adjacent: 'bg-slate-50/70 dark:bg-slate-950/50',
+    current: 'bg-[#FFFDF9] dark:bg-stone-900',
+    adjacent: 'bg-slate-50/70 dark:bg-stone-950/50',
   },
   1: {
-    current: 'bg-indigo-50 dark:bg-indigo-950/30',
-    adjacent: 'bg-indigo-50/50 dark:bg-indigo-950/20',
+    current: 'bg-[#EFECE6] dark:bg-amber-950/30',
+    adjacent: 'bg-[#EFECE6]/50 dark:bg-amber-950/20',
   },
   2: {
     current: 'bg-indigo-100 dark:bg-indigo-900/45',
@@ -139,12 +139,12 @@ export default function CalendarView({ tasks = [] }) {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <CalendarDays className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            <CalendarDays className="h-5 w-5 text-[#C86D3B] dark:text-amber-400" />
+            <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
               Calendar
             </h1>
           </div>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             Tasks are shown on their due dates. Select a task to view its details.
           </p>
         </div>
@@ -157,7 +157,7 @@ export default function CalendarView({ tasks = [] }) {
               setCurrentMonth(new Date(today.getFullYear(), today.getMonth(), 1));
               setSelectedDateKey(todayKey);
             }}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 text-xs font-semibold text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
           >
             Today
           </button>
@@ -173,11 +173,11 @@ export default function CalendarView({ tasks = [] }) {
                 }
               }
               aria-label="Previous month"
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-2 text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="min-w-36 text-center text-sm font-bold text-slate-800 dark:text-slate-100">
+            <span className="min-w-36 text-center text-sm font-bold text-stone-800 dark:text-stone-100">
               {monthLabel}
             </span>
             <button
@@ -191,7 +191,7 @@ export default function CalendarView({ tasks = [] }) {
                 }
               }
               aria-label="Next month"
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-2 text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -204,21 +204,21 @@ export default function CalendarView({ tasks = [] }) {
           selectedDateKey ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''
         }`}
       >
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-[#FFFDF9] shadow-sm dark:border-stone-800 dark:bg-stone-900">
           <div className="overflow-x-auto">
             <div className="min-w-[720px]">
-              <div className="grid grid-cols-7 gap-px border-b border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800">
+              <div className="grid grid-cols-7 gap-px border-b border-[#E7E5E0] bg-slate-200 dark:border-stone-800 dark:bg-stone-800">
                 {WEEKDAYS.map((day) => (
                   <div
                     key={day}
-                    className="bg-slate-50 px-3 py-2.5 text-center text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-slate-900 dark:text-slate-400"
+                    className="bg-[#FAF8F4] px-3 py-2.5 text-center text-[11px] font-bold uppercase tracking-wide text-stone-500 dark:bg-stone-900 dark:text-stone-400"
                   >
                     {day}
                   </div>
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-slate-800">
+              <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-stone-800">
                 {calendarDays.map((date) => {
                   const dateKey = toDateKey(date);
                   const dateTasks = tasksByDate.get(dateKey) || [];
@@ -239,7 +239,7 @@ export default function CalendarView({ tasks = [] }) {
                       onClick={() => handleSelectDate(date)}
                       className={`min-h-28 cursor-pointer p-2 transition ${
                         isCurrentMonth ? workloadStyle.current : workloadStyle.adjacent
-                      } ${isSelectedDate ? 'ring-2 ring-inset ring-indigo-500' : ''}`}
+                      } ${isSelectedDate ? 'ring-2 ring-inset ring-[#C86D3B]' : ''}`}
                     >
                       <div className="mb-1.5 flex items-center justify-between">
                         <button
@@ -251,18 +251,18 @@ export default function CalendarView({ tasks = [] }) {
                           aria-label={`Show tasks for ${date.toLocaleDateString()}`}
                           className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold transition ${
                             isSelectedDate
-                              ? 'bg-indigo-100 text-indigo-700 ring-1 ring-indigo-500 dark:bg-indigo-900 dark:text-indigo-200'
+                              ? 'bg-indigo-100 text-[#9E4F24] ring-1 ring-[#C86D3B] dark:bg-indigo-900 dark:text-indigo-200'
                               : isToday
-                                ? 'bg-indigo-600 text-white'
+                                ? 'bg-[#C86D3B] text-white'
                                 : isCurrentMonth
-                                  ? 'text-slate-700 dark:text-slate-200'
-                                  : 'text-slate-400 dark:text-slate-600'
+                                  ? 'text-stone-700 dark:text-stone-200'
+                                  : 'text-stone-400 dark:text-stone-600'
                           }`}
                         >
                           {date.getDate()}
                         </button>
                         {dateTasks.length > 0 && (
-                          <span className="text-[10px] font-medium text-slate-400">
+                          <span className="text-[10px] font-medium text-stone-400">
                             {dateTasks.length}
                           </span>
                         )}
@@ -298,7 +298,7 @@ export default function CalendarView({ tasks = [] }) {
                           );
                         })}
                         {dateTasks.length > 3 && (
-                          <p className="px-1 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                          <p className="px-1 text-[10px] font-medium text-stone-500 dark:text-stone-400">
                             +{dateTasks.length - 3} more
                           </p>
                         )}
@@ -312,13 +312,13 @@ export default function CalendarView({ tasks = [] }) {
         </div>
 
         {selectedDateKey && (
-          <aside className="calendar-panel-enter self-start rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+          <aside className="calendar-panel-enter self-start rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900">
+          <div className="flex items-start justify-between gap-3 border-b border-[#E7E5E0] pb-3 dark:border-stone-800">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">
                 Day Details
               </h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
                 {selectedDateLabel}
               </p>
             </div>
@@ -326,7 +326,7 @@ export default function CalendarView({ tasks = [] }) {
               type="button"
               onClick={() => setSelectedDateKey(null)}
               aria-label="Close day details"
-              className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="rounded-lg p-1 text-stone-400 transition hover:bg-[#EFECE6] hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200"
             >
               <X className="h-4 w-4" />
             </button>
@@ -334,7 +334,7 @@ export default function CalendarView({ tasks = [] }) {
 
           {selectedDateTasks.length > 0 ? (
             <div className="mt-3 space-y-2">
-              <p className="mb-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <p className="mb-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400">
                 {selectedDateTasks.length} task{selectedDateTasks.length === 1 ? '' : 's'} due
               </p>
               {selectedDateTasks.map((task) => {
@@ -349,12 +349,12 @@ export default function CalendarView({ tasks = [] }) {
                     key={task.id}
                     type="button"
                     onClick={() => navigate(`/task/${task.id}`)}
-                    className={`w-full rounded-xl border p-3 text-left transition hover:border-indigo-200 hover:bg-indigo-50/50 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/20 ${
-                      dueHighlight ? dueHighlight.ring : 'border-slate-100 dark:border-slate-800'
+                    className={`w-full rounded-xl border p-3 text-left transition hover:border-indigo-200 hover:bg-[#EFECE6]/50 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/20 ${
+                      dueHighlight ? dueHighlight.ring : 'border-[#E7E5E0] dark:border-stone-800'
                     }`}
                   >
                     <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold text-slate-400">
+                      <span className="text-[10px] font-mono font-bold text-stone-400">
                         {formatTaskId(task.id)}
                       </span>
                       <div className="flex items-center gap-1">
@@ -370,7 +370,7 @@ export default function CalendarView({ tasks = [] }) {
                         </span>
                       </div>
                     </div>
-                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    <p className="text-xs font-semibold text-stone-800 dark:text-stone-100">
                       {task.title}
                     </p>
                     {status && (
@@ -385,7 +385,7 @@ export default function CalendarView({ tasks = [] }) {
               })}
             </div>
           ) : (
-            <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
+            <p className="py-6 text-center text-xs text-stone-400 dark:text-stone-500">
               No tasks are due on this date.
             </p>
           )}
@@ -393,23 +393,23 @@ export default function CalendarView({ tasks = [] }) {
         )}
       </div>
 
-      <div className="space-y-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+      <div className="space-y-2 text-[11px] font-medium text-stone-500 dark:text-stone-400">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Workload:</span>
+          <span className="font-semibold text-stone-700 dark:text-stone-300">Workload:</span>
           {[
-            ['0', 'No tasks', 'bg-white dark:bg-slate-900'],
-            ['1', '1 task', 'bg-indigo-50 dark:bg-indigo-950/30'],
+            ['0', 'No tasks', 'bg-[#FFFDF9] dark:bg-stone-900'],
+            ['1', '1 task', 'bg-[#EFECE6] dark:bg-amber-950/30'],
             ['2', '2 tasks', 'bg-indigo-100 dark:bg-indigo-900/45'],
             ['3+', '3+ tasks', 'bg-indigo-200 dark:bg-indigo-800/70'],
           ].map(([count, label, color]) => (
             <span key={count} className="inline-flex items-center gap-1.5">
-              <span className={`h-3 w-3 rounded-sm border border-slate-200 dark:border-slate-700 ${color}`} />
+              <span className={`h-3 w-3 rounded-sm border border-[#E7E5E0] dark:border-stone-700 ${color}`} />
               {label}
             </span>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Status:</span>
+          <span className="font-semibold text-stone-700 dark:text-stone-300">Status:</span>
           {[
             ['todo', 'To Do'],
             ['in_progress', 'In Progress'],
@@ -430,7 +430,7 @@ export default function CalendarView({ tasks = [] }) {
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <span className="font-semibold text-slate-700 dark:text-slate-300">Due:</span>
+          <span className="font-semibold text-stone-700 dark:text-stone-300">Due:</span>
           {Object.entries(DUE_HIGHLIGHTS).map(([key, highlight]) => (
             <span key={key} className="inline-flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-full ${highlight.marker}`} />

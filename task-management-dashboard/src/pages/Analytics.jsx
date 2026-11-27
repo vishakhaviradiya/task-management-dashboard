@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Clock3, ListTodo } from 'lucide-react';
 import { TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
 
@@ -24,11 +24,11 @@ const toDateKey = (date) => {
 function ChartCard({ title, description, children, className = '' }) {
   return (
     <section
-      className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 ${className}`}
+      className={`rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 ${className}`}
     >
       <div className="mb-5">
-        <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">{title}</h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+        <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">{title}</h2>
+        <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{description}</p>
       </div>
       {children}
     </section>
@@ -37,14 +37,14 @@ function ChartCard({ title, description, children, className = '' }) {
 
 function MetricCard({ label, value, caption, icon: Icon, iconClass }) {
   return (
-    <article className="group rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 sm:p-5">
+    <article className="group rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</p>
-          <p className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+          <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">{label}</p>
+          <p className="mt-2 text-2xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
             {value}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{caption}</p>
+          <p className="mt-1 text-[11px] text-stone-500 dark:text-stone-400">{caption}</p>
         </div>
         <span className={`rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 ${iconClass}`}>
           <Icon className="h-4 w-4" aria-hidden="true" />
@@ -122,13 +122,13 @@ export default function Analytics({ tasks = [] }) {
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C86D3B] dark:text-amber-400">
             Workspace insights
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100">
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
             Analytics
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
             A live overview of task progress, priorities, and deadlines.
           </p>
         </div>
@@ -140,7 +140,7 @@ export default function Analytics({ tasks = [] }) {
           value={analytics.total}
           caption="Across all task statuses"
           icon={ListTodo}
-          iconClass="bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400"
+          iconClass="bg-[#EFECE6] text-[#C86D3B] dark:bg-amber-950/60 dark:text-amber-400"
         />
         <MetricCard
           label="Completion rate"
@@ -182,7 +182,7 @@ export default function Analytics({ tasks = [] }) {
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="12"
-                  className="text-slate-100 dark:text-slate-800"
+                  className="text-stone-100 dark:text-stone-800"
                 />
                 {statusSegments.map((segment) => segment.percentage > 0 && (
                   <circle
@@ -200,10 +200,10 @@ export default function Analytics({ tasks = [] }) {
                 ))}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                <span className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">
                   {analytics.total}
                 </span>
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-stone-500">
                   tasks
                 </span>
               </div>
@@ -216,11 +216,11 @@ export default function Analytics({ tasks = [] }) {
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: STATUS_COLORS[segment.id] }}
                     />
-                    <span className="truncate text-slate-600 dark:text-slate-300">{segment.label}</span>
+                    <span className="truncate text-stone-600 dark:text-stone-300">{segment.label}</span>
                   </div>
-                  <span className="font-bold text-slate-900 dark:text-slate-100">
+                  <span className="font-bold text-stone-900 dark:text-stone-100">
                     {segment.count}
-                    <span className="ml-1 font-medium text-slate-400">
+                    <span className="ml-1 font-medium text-stone-400">
                       ({Math.round(segment.percentage)}%)
                     </span>
                   </span>
@@ -238,15 +238,15 @@ export default function Analytics({ tasks = [] }) {
               return (
                 <div key={priority.id}>
                   <div className="mb-2 flex items-center justify-between text-xs">
-                    <span className="font-semibold capitalize text-slate-700 dark:text-slate-300">
+                    <span className="font-semibold capitalize text-stone-700 dark:text-stone-300">
                       {priority.label}
                     </span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">
-                      {count} <span className="font-medium text-slate-400">({Math.round(percentage)}%)</span>
+                    <span className="font-bold text-stone-900 dark:text-stone-100">
+                      {count} <span className="font-medium text-stone-400">({Math.round(percentage)}%)</span>
                     </span>
                   </div>
                   <div
-                    className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                    className="h-2.5 overflow-hidden rounded-full bg-[#EFECE6] dark:bg-stone-800"
                     role="img"
                     aria-label={`${priority.label}: ${count} tasks`}
                   >
@@ -273,14 +273,14 @@ export default function Analytics({ tasks = [] }) {
               return (
                 <div key={category.id}>
                   <div className="mb-2 flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300">
+                    <span className="flex items-center gap-2 font-semibold text-stone-700 dark:text-stone-300">
                       <span className={`h-2 w-2 rounded-full ${category.dotColor}`} />
                       {category.label}
                     </span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">{count}</span>
+                    <span className="font-bold text-stone-900 dark:text-stone-100">{count}</span>
                   </div>
                   <div
-                    className="h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+                    className="h-2.5 overflow-hidden rounded-full bg-[#EFECE6] dark:bg-stone-800"
                     role="img"
                     aria-label={`${category.label}: ${count} tasks`}
                   >

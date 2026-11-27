@@ -322,7 +322,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
   }
 
   return (
-    <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden font-sans">
+    <div className="flex h-screen bg-[#F6F5F1] dark:bg-stone-950 overflow-hidden font-sans">
       {/* Sidebar Navigation */}
       <Sidebar
         isOpen={isSidebarOpen}

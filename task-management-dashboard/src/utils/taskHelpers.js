@@ -4,15 +4,15 @@
  */
 
 export const TASK_STATUSES = [
-  { id: 'todo', label: 'To - Do', color: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800' },
-  { id: 'in_progress', label: 'In Progress', color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
-  { id: 'done', label: 'Done', color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800' },
+  { id: 'todo', label: 'To - Do', color: 'bg-stone-200/70 text-stone-700 dark:bg-stone-800 dark:text-stone-300 border-stone-300/80 dark:border-stone-700' },
+  { id: 'in_progress', label: 'In Progress', color: 'bg-amber-100/80 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/80 dark:border-amber-800' },
+  { id: 'done', label: 'Done', color: 'bg-emerald-100/75 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800' },
 ];
 
 export const TASK_PRIORITIES = [
   { id: 'low', label: 'Low', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800' },
-  { id: 'medium', label: 'Medium', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800' },
-  { id: 'high', label: 'High', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800' },
+  { id: 'medium', label: 'Medium', badgeClass: 'bg-amber-100/70 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800' },
+  { id: 'high', label: 'High', badgeClass: 'bg-orange-100/80 text-orange-800 border-orange-200 dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800' },
 ];
 
 export const TASK_CATEGORIES = [
