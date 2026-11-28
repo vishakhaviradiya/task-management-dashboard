@@ -154,12 +154,12 @@ export default function TaskDetails({
   const handleSaveTask = (e) => {
     if (e) e.preventDefault();
     const trimmedTitle = title.trim();
-    if (isTaskLocked || !trimmedTitle || !onUpdateTask) return;
+    if (!trimmedTitle || !onUpdateTask) return;
     onUpdateTask(task.id, {
       title: trimmedTitle,
       description: description.trim(),
-      dueDate,
-      tags: parsedTags,
+      dueDate: isTaskLocked ? task.dueDate : dueDate,
+      tags: isTaskLocked ? (Array.isArray(task.tags) ? task.tags : []) : parsedTags,
     });
     setIsSavedNotice(true);
     setTimeout(() => setIsSavedNotice(false), 2000);
@@ -191,7 +191,7 @@ export default function TaskDetails({
           <button
             type="button"
             onClick={handleSaveTask}
-            disabled={isTaskLocked || !title.trim() || !hasUnsavedChanges}
+            disabled={!title.trim() || !hasUnsavedChanges}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#C86D3B] hover:bg-[#B45D2E] disabled:opacity-50 disabled:cursor-not-allowed transition"
           >
             <Save className="w-3.5 h-3.5" />
@@ -283,12 +283,12 @@ export default function TaskDetails({
           </div>
         </div>
 
-        {/* Read-only lock banner when Done */}
+        {/* Read-only notice when Done */}
         {isTaskLocked && (
           <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300">
             <Lock className="w-3.5 h-3.5 shrink-0" />
             <span>
-              This task is completed and locked (read-only). Change the <strong>Status</strong> above to reopen editing.
+              This task is completed. Title and Description are editable; other fields are locked (read-only).
             </span>
           </div>
         )}
@@ -313,11 +313,10 @@ export default function TaskDetails({
               id="task-title-input"
               type="text"
               required
-              disabled={isTaskLocked}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Enter task title..."
-              className="w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] disabled:opacity-70 disabled:cursor-not-allowed"
+              className="w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B]"
             />
           </div>
 
@@ -404,11 +403,10 @@ export default function TaskDetails({
                 <textarea
                   id="task-description-input"
                   rows={3}
-                  disabled={isTaskLocked}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Write detailed description or notes for this task..."
-                  className="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-700 dark:text-stone-200 leading-relaxed placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] resize-none disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-700 dark:text-stone-200 leading-relaxed placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] resize-none"
                 />
               </div>
 

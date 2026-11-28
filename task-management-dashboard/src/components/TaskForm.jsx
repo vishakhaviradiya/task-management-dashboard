@@ -38,6 +38,8 @@ export default function TaskForm({
     assignees: ['You'],
   });
 
+  const isDoneTask = isEditing && initialData?.status === 'done' && formData.status === 'done';
+
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
 
@@ -152,6 +154,14 @@ export default function TaskForm({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          {/* Completed notice */}
+          {isDoneTask && (
+            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+              <AlertCircle className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>This task is completed. Title & Description can be edited; other fields are locked.</span>
+            </div>
+          )}
+
           {/* Task Title */}
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
@@ -205,9 +215,12 @@ export default function TaskForm({
               <div className="relative">
                 <select
                   id="task-assignee"
+                  disabled={isDoneTask}
                   value={formData.assignees[0] || ''}
                   onChange={(event) => handleAssigneeChange(event.target.value)}
-                  className="w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 pr-9 text-sm font-medium text-stone-900 transition focus:border-[#C86D3B] focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100 dark:focus:ring-indigo-950 cursor-pointer"
+                  className={`w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 pr-9 text-sm font-medium text-stone-900 transition focus:border-[#C86D3B] focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100 dark:focus:ring-indigo-950 ${
+                    isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                  }`}
                 >
                   <option value="">Unassigned</option>
                   {teamMembers.map((member) => (
@@ -230,9 +243,12 @@ export default function TaskForm({
               <div className="relative">
                 <select
                   name="category"
+                  disabled={isDoneTask}
                   value={formData.category}
                   onChange={handleChange}
-                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${
+                    isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                  }`}
                 >
                   {TASK_CATEGORIES.map((cat) => (
                     <option key={cat.id} value={cat.id}>
@@ -251,9 +267,12 @@ export default function TaskForm({
               <div className="relative">
                 <select
                   name="priority"
+                  disabled={isDoneTask}
                   value={formData.priority}
                   onChange={handleChange}
-                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
+                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${
+                    isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                  }`}
                 >
                   {TASK_PRIORITIES.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -297,10 +316,13 @@ export default function TaskForm({
                 <input
                   type="date"
                   name="dueDate"
+                  disabled={isDoneTask}
                   value={formData.dueDate}
                   onChange={handleChange}
                   onBlur={handleBlur}
                   className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 ${
+                    isDoneTask ? 'cursor-not-allowed opacity-70' : ''
+                  } ${
                     errors.dueDate && touched.dueDate
                       ? 'border-rose-300 ring-rose-200 dark:border-rose-700 dark:ring-rose-950'
                       : 'border-[#E7E5E0] dark:border-stone-700 focus:border-[#C86D3B] focus:ring-indigo-200 dark:focus:ring-indigo-950'

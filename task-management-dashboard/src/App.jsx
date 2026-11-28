@@ -139,6 +139,8 @@ export default function App() {
     deleteTask,
     deleteMultipleTasks,
     restoreTask,
+    permanentlyDeleteTask,
+    emptyRecycleBin,
     moveMultipleTasksStatus,
     moveTaskStatus,
     addSubtask,
@@ -441,6 +443,8 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                 <RecycleBin
                   deletedTasks={deletedTasks}
                   onRestoreTask={restoreTask}
+                  onPermanentlyDeleteTask={permanentlyDeleteTask}
+                  onEmptyRecycleBin={emptyRecycleBin}
                 />
               }
             />

@@ -1,5 +1,6 @@
-﻿import React, { useState, useMemo, useCallback } from 'react';
-import { Plus, FolderOpen, Trash2, ChevronDown, Lock } from 'lucide-react';
+import React, { useState, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, FolderOpen, Trash2, ChevronDown, ChevronUp, ArrowUpDown, Lock, Edit3 } from 'lucide-react';
 import TaskCard from '../components/TaskCard';
 import StatCard from '../components/StatCard';
 import FilterBar from '../components/FilterBar';
@@ -37,13 +38,49 @@ export default function Dashboard({
   onPriorityChange,
   onOpenCreateModal,
 }) {
-  // View mode: 'board' or 'list'
-  const [viewMode, setViewMode] = useState('board');
+  const navigate = useNavigate();
+
+  // View mode: 'board' or 'list' (persisted so navigation back from a task preserves active view)
+  const [viewMode, setViewMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('dashboard_view_mode');
+      return saved === 'list' || saved === 'board' ? saved : 'board';
+    } catch {
+      return 'board';
+    }
+  });
+
+  const handleViewModeChange = useCallback((mode) => {
+    setViewMode(mode);
+    try {
+      localStorage.setItem('dashboard_view_mode', mode);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Filter & Sort states
   const setStatusFilter = onStatusChange;       
   const setPriorityFilter = onPriorityChange;   
   const [sortBy, setSortBy] = useState('due_date_asc');
+
+  // Table view column sorting state (null = natural order without forced due date sorting)
+  const [tableSort, setTableSort] = useState({ column: null, direction: 'asc' });
+
+  const handleTableSort = useCallback((columnKey) => {
+    setTableSort((prev) => {
+      if (prev.column === columnKey) {
+        return {
+          column: columnKey,
+          direction: prev.direction === 'asc' ? 'desc' : 'asc',
+        };
+      }
+      return {
+        column: columnKey,
+        direction: 'asc',
+      };
+    });
+  }, []);
 
   // Multi-select & Bulk Delete state
   const [selectedTaskIds, setSelectedTaskIds] = useState([]);
@@ -83,6 +120,7 @@ export default function Dashboard({
     setPriorityFilter('all');
     onSelectCategory('all');
     onSearchChange('');
+    setTableSort({ column: null, direction: 'asc' });
     setCurrentPage(1);
   }, [onSelectCategory, onSearchChange]);
 
@@ -116,19 +154,69 @@ export default function Dashboard({
     }
 
     // Sorting
-    result.sort((a, b) => {
-      if (sortBy === 'due_date_asc') return new Date(a.dueDate) - new Date(b.dueDate);
-      if (sortBy === 'due_date_desc') return new Date(b.dueDate) - new Date(a.dueDate);
-      if (sortBy === 'priority') {
-        const order = { high: 3, medium: 2, low: 1 };
-        return (order[b.priority] || 0) - (order[a.priority] || 0);
+    if (viewMode === 'list') {
+      // In List View: only sort when user explicitly clicks a column header
+      if (tableSort.column) {
+        result.sort((a, b) => {
+          let compareVal = 0;
+
+          if (tableSort.column === 'id') {
+            const numA = parseInt(String(a.id).replace(/\D/g, ''), 10) || 0;
+            const numB = parseInt(String(b.id).replace(/\D/g, ''), 10) || 0;
+            compareVal = numA - numB || String(a.id).localeCompare(String(b.id));
+          } else if (tableSort.column === 'title') {
+            compareVal = (a.title || '').localeCompare(b.title || '');
+          } else if (tableSort.column === 'category') {
+            compareVal = (a.category || '').localeCompare(b.category || '');
+          } else if (tableSort.column === 'priority') {
+            const order = { high: 3, medium: 2, low: 1 };
+            compareVal = (order[a.priority] || 0) - (order[b.priority] || 0);
+          } else if (tableSort.column === 'assignees') {
+            const nameA = a.assignees?.[0] ? getAssigneeLabel(a.assignees[0]) : '';
+            const nameB = b.assignees?.[0] ? getAssigneeLabel(b.assignees[0]) : '';
+            if (!nameA && nameB) compareVal = 1;
+            else if (nameA && !nameB) compareVal = -1;
+            else compareVal = nameA.localeCompare(nameB);
+          } else if (tableSort.column === 'status') {
+            const statusOrder = { todo: 1, in_progress: 2, done: 3 };
+            compareVal = (statusOrder[a.status] || 0) - (statusOrder[b.status] || 0);
+          } else if (tableSort.column === 'dueDate') {
+            const dateA = a.dueDate ? new Date(a.dueDate).getTime() : 0;
+            const dateB = b.dueDate ? new Date(b.dueDate).getTime() : 0;
+            if (!dateA && dateB) compareVal = 1;
+            else if (dateA && !dateB) compareVal = -1;
+            else compareVal = dateA - dateB;
+          }
+
+          return tableSort.direction === 'asc' ? compareVal : -compareVal;
+        });
       }
-      if (sortBy === 'title_asc') return a.title.localeCompare(b.title);
-      return 0;
-    });
+      // If tableSort.column is null, maintain natural order (no forced due date sort!)
+    } else {
+      // In Board View: sort according to the Board sortBy dropdown
+      result.sort((a, b) => {
+        if (sortBy === 'due_date_asc') return new Date(a.dueDate) - new Date(b.dueDate);
+        if (sortBy === 'due_date_desc') return new Date(b.dueDate) - new Date(a.dueDate);
+        if (sortBy === 'priority') {
+          const order = { high: 3, medium: 2, low: 1 };
+          return (order[b.priority] || 0) - (order[a.priority] || 0);
+        }
+        if (sortBy === 'title_asc') return a.title.localeCompare(b.title);
+        return 0;
+      });
+    }
 
     return result;
-  }, [tasks, searchTerm, statusFilter, priorityFilter, selectedCategory, sortBy]);
+  }, [
+    tasks,
+    searchTerm,
+    statusFilter,
+    priorityFilter,
+    selectedCategory,
+    sortBy,
+    viewMode,
+    tableSort,
+  ]);
 
   // Paginated tasks for table view
   const paginatedTasks = useMemo(() => {
@@ -233,6 +321,43 @@ export default function Dashboard({
     }
   }, [selectedTaskIds, onDeleteMultipleTasks]);
 
+  const renderSortableHeader = (columnKey, label, className = '') => {
+    const isSorted = tableSort.column === columnKey;
+    const isAsc = isSorted && tableSort.direction === 'asc';
+    const isDesc = isSorted && tableSort.direction === 'desc';
+
+    return (
+      <th
+        scope="col"
+        onClick={() => handleTableSort(columnKey)}
+        className={`py-3.5 px-4 cursor-pointer select-none transition group hover:bg-[#EFECE6]/60 dark:hover:bg-stone-800/80 ${
+          isSorted ? 'text-[#C86D3B] dark:text-amber-400 font-extrabold' : 'text-stone-500 dark:text-stone-400'
+        } ${className}`}
+        title={`Sort by ${label} (${isSorted ? (isAsc ? 'Click for Descending' : 'Click for Ascending') : 'Click to Sort'})`}
+      >
+        <div className="inline-flex items-center gap-1.5">
+          <span>{label}</span>
+          <div className="inline-flex flex-col items-center justify-center -space-y-1 shrink-0">
+            <ChevronUp
+              className={`w-3.5 h-3.5 transition-all ${
+                isAsc
+                  ? 'text-[#C86D3B] dark:text-amber-400 stroke-[3] scale-110'
+                  : 'text-stone-300 dark:text-stone-600 group-hover:text-stone-400 stroke-[2]'
+              }`}
+            />
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-all ${
+                isDesc
+                  ? 'text-[#C86D3B] dark:text-amber-400 stroke-[3] scale-110'
+                  : 'text-stone-300 dark:text-stone-600 group-hover:text-stone-400 stroke-[2]'
+              }`}
+            />
+          </div>
+        </div>
+      </th>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* Header Banner */}
@@ -298,7 +423,7 @@ export default function Dashboard({
         sortBy={sortBy}
         onSortChange={setSortBy}
         viewMode={viewMode}
-        onViewModeChange={setViewMode}
+        onViewModeChange={handleViewModeChange}
         onResetFilters={handleResetFilters}
         hasActiveFilters={hasActiveFilters}
         filteredCount={filteredAndSortedTasks.length}
@@ -425,15 +550,15 @@ export default function Dashboard({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="bg-[#FAF8F4] dark:bg-stone-800/50 border-b border-[#E7E5E0] dark:border-stone-800 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-                  <th className="py-3.5 px-4 w-20">ID</th>
-                  <th className="py-3.5 px-4">Task</th>
-                  <th className="py-3.5 px-4">Category</th>
-                  <th className="py-3.5 px-4">Priority</th>
-                  <th className="py-3.5 px-4">Assignees</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4">Due Date</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                <tr className="bg-[#FAF8F4] dark:bg-stone-800/50 border-b border-[#E7E5E0] dark:border-stone-800 text-[11px] font-bold uppercase tracking-wider">
+                  {renderSortableHeader('id', 'ID', 'w-24')}
+                  {renderSortableHeader('title', 'Task')}
+                  {renderSortableHeader('category', 'Category')}
+                  {renderSortableHeader('priority', 'Priority')}
+                  {renderSortableHeader('assignees', 'Assignees')}
+                  {renderSortableHeader('status', 'Status')}
+                  {renderSortableHeader('dueDate', 'Due Date')}
+                  <th className="py-3 px-4 text-center text-stone-500 dark:text-stone-400 w-24">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
@@ -450,7 +575,8 @@ export default function Dashboard({
                     return (
                       <tr
                         key={task.id}
-                        className={`transition group ${isSelected
+                        onClick={() => navigate(`/task/${task.id}`)}
+                        className={`transition group cursor-pointer ${isSelected
                           ? 'bg-[#EFECE6]/50 dark:bg-amber-950/30'
                           : 'hover:bg-slate-50/70 dark:hover:bg-stone-800/30'
                           }`}
@@ -458,6 +584,7 @@ export default function Dashboard({
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex items-center">
                             <div
+                              onClick={(e) => e.stopPropagation()}
                               className={`overflow-hidden transition-all duration-200 ease-in-out flex items-center ${
                                 isSelected || selectedTaskIds.length > 0
                                   ? 'w-6 opacity-100'
@@ -479,12 +606,11 @@ export default function Dashboard({
                         </td>
                         <td className="py-3.5 px-4 max-w-xs sm:max-w-md">
                           <div className="flex items-center gap-1.5">
-                            <a
-                              href={`#/task/${task.id}`}
-                              className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-[#C86D3B] dark:group-hover:text-amber-400 block truncate"
+                            <span
+                              className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-[#C86D3B] dark:group-hover:text-amber-400 block truncate transition"
                             >
                               {task.title}
-                            </a>
+                            </span>
                             {task.status === 'done' && (
                               <span
                                 className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
@@ -529,7 +655,7 @@ export default function Dashboard({
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                           <div className="relative inline-flex items-center">
                             <select
                               value={task.status}
@@ -550,21 +676,23 @@ export default function Dashboard({
                           {formatDate(task.dueDate)}
                         </td>
 
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-2">
-                            {task.status !== 'done' && (
-                              <button
-                                onClick={() => onEditTask(task)}
-                                className="px-2 py-1 text-xs font-semibold text-[#C86D3B] dark:text-amber-400 hover:bg-[#EFECE6] dark:hover:bg-indigo-950/50 rounded-lg transition"
-                              >
-                                Edit
-                              </button>
-                            )}
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              onClick={() => onEditTask(task)}
+                              className="p-1.5 text-[#C86D3B] dark:text-amber-400 hover:bg-[#EFECE6] dark:hover:bg-stone-800 rounded-lg transition"
+                              title="Edit Task"
+                              aria-label={`Edit ${task.title}`}
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => onDeleteRequest(task)}
-                              className="px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                              className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"
+                              title="Delete Task"
+                              aria-label={`Delete ${task.title}`}
                             >
-                              Delete
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         </td>
@@ -573,7 +701,7 @@ export default function Dashboard({
                   })
                 ) : (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-stone-400 dark:text-stone-500">
+                    <td colSpan={8} className="py-12 text-center text-stone-400 dark:text-stone-500">
                       <FolderOpen className="w-10 h-10 mx-auto mb-2 text-stone-300 dark:text-stone-600" />
                       <p className="text-sm font-semibold">No tasks matched your criteria.</p>
                       <button

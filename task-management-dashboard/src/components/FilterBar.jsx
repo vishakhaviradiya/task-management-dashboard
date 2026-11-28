@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { Filter, ArrowUpDown, Kanban, Table, RotateCcw, ChevronDown } from 'lucide-react';
 import { TASK_STATUSES, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 
@@ -125,23 +125,25 @@ export default function FilterBar({
           Showing <span className="font-semibold text-stone-800 dark:text-stone-200">{filteredCount}</span> of {totalCount} tasks
         </span>
 
-        {/* Sort by Due Date */}
-        <div className="flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-300">
-          <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-          <div className="relative inline-flex items-center">
-            <select
-              value={sortBy}
-              onChange={(e) => onSortChange(e.target.value)}
-              className="appearance-none pl-2.5 pr-8 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700/80 bg-[#FAF8F4] dark:bg-stone-800 text-xs font-medium text-stone-700 dark:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-            >
-              <option value="due_date_asc">Due Date (Earliest first)</option>
-              <option value="due_date_desc">Due Date (Latest first)</option>
-              <option value="priority">Priority (High to Low)</option>
-              <option value="title_asc">Title (A - Z)</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3 pointer-events-none" />
+        {/* Sort by Due Date (Hidden in list view where column header sorting is used) */}
+        {viewMode !== 'list' && (
+          <div className="flex items-center gap-1.5 text-xs font-medium text-stone-600 dark:text-stone-300">
+            <ArrowUpDown className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+            <div className="relative inline-flex items-center">
+              <select
+                value={sortBy}
+                onChange={(e) => onSortChange(e.target.value)}
+                className="appearance-none pl-2.5 pr-8 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700/80 bg-[#FAF8F4] dark:bg-stone-800 text-xs font-medium text-stone-700 dark:text-stone-300 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
+              >
+                <option value="due_date_asc">Due Date (Earliest first)</option>
+                <option value="due_date_desc">Due Date (Latest first)</option>
+                <option value="priority">Priority (High to Low)</option>
+                <option value="title_asc">Title (A - Z)</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3 pointer-events-none" />
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -254,6 +254,30 @@ export function useTasks(onNotify) {
     logActivity('restore', target.title, 'restored from Recycle Bin');
   }, [deletedTasks, tasks, setTasks, setDeletedTasks, onNotify, logActivity]);
 
+  // Permanently delete a single task from Recycle Bin
+  const permanentlyDeleteTask = useCallback((id) => {
+    const target = (deletedTasks || []).find((task) => task.id === id);
+    if (!target) return;
+
+    setDeletedTasks((prevTasks) => (prevTasks || []).filter((task) => task.id !== id));
+    if (onNotify) {
+      onNotify('info', 'Task Permanently Deleted', `"${target.title}" was permanently removed.`);
+    }
+    logActivity('delete', target.title, 'permanently deleted from Recycle Bin');
+  }, [deletedTasks, setDeletedTasks, onNotify, logActivity]);
+
+  // Empty all tasks in Recycle Bin permanently
+  const emptyRecycleBin = useCallback(() => {
+    const count = (deletedTasks || []).length;
+    if (count === 0) return;
+
+    setDeletedTasks([]);
+    if (onNotify) {
+      onNotify('info', 'Recycle Bin Emptied', `All ${count} tasks were permanently deleted.`);
+    }
+    logActivity('delete', `${count} tasks`, 'permanently deleted (Recycle Bin emptied)');
+  }, [deletedTasks, setDeletedTasks, onNotify, logActivity]);
+
   // Move Status handler (for Drag & Drop and quick transitions)
   const moveTaskStatus = useCallback((id, newStatus) => {
     const target = (tasks || []).find((task) => task.id === id);
@@ -561,6 +585,8 @@ export function useTasks(onNotify) {
     deleteTask,
     deleteMultipleTasks,
     restoreTask,
+    permanentlyDeleteTask,
+    emptyRecycleBin,
     moveMultipleTasksStatus,
     moveTaskStatus,
     addSubtask,
