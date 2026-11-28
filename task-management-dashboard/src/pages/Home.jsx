@@ -1,4 +1,4 @@
-﻿import { ArrowRight, CheckCircle2, LayoutDashboard, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, LayoutDashboard, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const highlights = [
@@ -7,12 +7,36 @@ const highlights = [
   'Keep your team activity in one place',
 ];
 
-export default function Home() {
+export default function Home({ tasks = [] }) {
+  const todoCount = tasks.filter((t) => t.status === 'todo').length;
+  const inProgressCount = tasks.filter((t) => t.status === 'in_progress').length;
+  const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const previewTasks = tasks.slice(0, 3);
+
+  const getStatusBadge = (status) => {
+    if (status === 'in_progress') {
+      return {
+        label: 'In progress',
+        badgeClass: 'bg-amber-100/80 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+      };
+    }
+    if (status === 'done') {
+      return {
+        label: 'Completed',
+        badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
+      };
+    }
+    return {
+      label: 'To do',
+      badgeClass: 'bg-[#EFECE6] text-stone-600 dark:bg-stone-800 dark:text-stone-300',
+    };
+  };
+
   return (
     <div className="min-h-screen bg-[#FAF8F4] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
         <Link to="/" className="flex items-center gap-3 rounded-xl">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-500 text-white shadow-lg shadow-indigo-500/25">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] text-white shadow-lg shadow-[#C86D3B]/25">
             <Sparkles className="h-5 w-5" />
           </span>
           <span className="text-xl font-bold tracking-tight">
@@ -82,9 +106,9 @@ export default function Home() {
 
             <div className="mt-6 grid grid-cols-3 gap-3">
               {[
-                ['To do', '08', 'bg-[#EFECE6] dark:bg-stone-800'],
-                ['In progress', '05', 'bg-[#EFECE6] dark:bg-amber-950/60'],
-                ['Completed', '12', 'bg-emerald-50 dark:bg-emerald-950/40'],
+                ['To do', String(todoCount).padStart(2, '0'), 'bg-[#EFECE6] dark:bg-stone-800'],
+                ['In progress', String(inProgressCount).padStart(2, '0'), 'bg-amber-50/70 dark:bg-amber-950/60'],
+                ['Completed', String(doneCount).padStart(2, '0'), 'bg-emerald-50 dark:bg-emerald-950/40'],
               ].map(([label, count, color]) => (
                 <div key={label} className={`rounded-2xl p-4 ${color}`}>
                   <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{label}</p>
@@ -94,21 +118,24 @@ export default function Home() {
             </div>
 
             <div className="mt-6 space-y-3">
-              {[
-                ['Prepare sprint plan', 'In progress', 'bg-indigo-100 text-[#9E4F24] dark:bg-amber-950 dark:text-amber-300'],
-                ['Review project updates', 'To do', 'bg-[#EFECE6] text-stone-600 dark:bg-stone-800 dark:text-stone-300'],
-                ['Share weekly summary', 'Completed', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'],
-              ].map(([title, status, badgeClass]) => (
-                <div
-                  key={title}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] px-4 py-3 dark:border-stone-800"
-                >
-                  <span className="truncate text-sm font-medium">{title}</span>
-                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${badgeClass}`}>
-                    {status}
-                  </span>
-                </div>
-              ))}
+              {previewTasks.length > 0 ? (
+                previewTasks.map((task) => {
+                  const badge = getStatusBadge(task.status);
+                  return (
+                    <div
+                      key={task.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] px-4 py-3 dark:border-stone-800"
+                    >
+                      <span className="truncate text-sm font-medium">{task.title}</span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${badge.badgeClass}`}>
+                        {badge.label}
+                      </span>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-center text-xs text-stone-400 py-4">No tasks yet</p>
+              )}
             </div>
           </div>
         </section>

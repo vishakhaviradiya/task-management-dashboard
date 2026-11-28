@@ -36,15 +36,19 @@ export default function Login({ onLogin }) {
         </Link>
 
         <div className="rounded-3xl border border-[#E7E5E0] bg-[#FFFDF9] p-7 shadow-xl shadow-slate-900/5 dark:border-stone-800 dark:bg-stone-900 sm:p-9">
-          <div className="mb-7 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-500 text-white shadow-lg shadow-indigo-500/25">
-            <Sparkles className="h-6 w-6" />
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] text-white shadow-lg shadow-[#C86D3B]/25">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+                Welcome back
+              </h1>
+              <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
+                Sign in to open your Organix workspace.
+              </p>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-            Welcome back
-          </h1>
-          <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
-            Sign in to open your Organix workspace.
-          </p>
 
           <form className="mt-8 space-y-5" onSubmit={handleSubmit}>
             <div>

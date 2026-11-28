@@ -1,6 +1,6 @@
 ﻿import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, Clock, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, ChevronDown  } from 'lucide-react';
+import { Calendar, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, ChevronDown, Lock } from 'lucide-react';
 import { formatDate, formatTaskId, getAssigneeLabel, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 /**
  * TaskCard Component.
@@ -29,6 +29,7 @@ export default function TaskCard({
   const cardRef = useRef(null); // ← DOM ref, React re-render nahi hoga drag mein
 
   // Find priority styling
+  const isLocked = task.status === 'done';
   const priorityConfig = TASK_PRIORITIES.find((p) => p.id === task.priority) || TASK_PRIORITIES[1];
   const categoryConfig = TASK_CATEGORIES.find((c) => c.id === task.category) || {
     label: task.category,
@@ -152,7 +153,7 @@ export default function TaskCard({
               />
             </div>
           )}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-[#E7E5E0] dark:border-stone-700">
               {formatTaskId(task.id)}
             </span>
@@ -160,6 +161,12 @@ export default function TaskCard({
             <span className="text-[11px] font-bold tracking-wider uppercase text-stone-500 dark:text-stone-400">
               {categoryConfig.label}
             </span>
+            {isLocked && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80">
+                <Lock className="w-2.5 h-2.5" />
+                Locked
+              </span>
+            )}
           </div>
         </div>
 
@@ -180,16 +187,18 @@ export default function TaskCard({
                 onClick={() => setShowMenu(false)}
               />
               <div className="absolute right-0 top-7 z-20 w-36 bg-[#FFFDF9] dark:bg-stone-800 rounded-xl shadow-xl border border-[#E7E5E0] dark:border-stone-700 py-1.5 animate-scale-up">
-                <button
-                  onClick={() => {
-                    setShowMenu(false);
-                    onEdit(task);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-[#EFECE6] dark:hover:bg-stone-700/50 transition"
-                >
-                  <Edit3 className="w-3.5 h-3.5 text-[#C86D3B]" />
-                  Edit Task
-                </button>
+                {!isLocked && (
+                  <button
+                    onClick={() => {
+                      setShowMenu(false);
+                      onEdit(task);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-stone-700 dark:text-stone-200 hover:bg-[#EFECE6] dark:hover:bg-stone-700/50 transition"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-[#C86D3B]" />
+                    Edit Task
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setShowMenu(false);
@@ -212,7 +221,7 @@ export default function TaskCard({
       </h3>
 
       {/* Priority & Due Date Badges */}
-      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+      <div className="mt-2.5 flex items-center justify-between gap-2">
         {/* Priority Badge */}
         {/* Quick Change Priority Dropdown */}
         <div
@@ -221,9 +230,12 @@ export default function TaskCard({
         >
           <select
             value={task.priority}
+            disabled={isLocked}
             onChange={(e) => onUpdatePriority && onUpdatePriority(e.target.value)}
-            className={`appearance-none cursor-pointer pl-2 pr-6 py-0.5 rounded-lg text-[11px] font-semibold border outline-none transition ${priorityConfig.badgeClass}`}
-            title="Click to change priority"
+            className={`appearance-none pl-2 pr-6 py-0.5 rounded-lg text-[11px] font-semibold border outline-none transition ${priorityConfig.badgeClass} ${
+              isLocked ? 'cursor-not-allowed opacity-75' : 'cursor-pointer'
+            }`}
+            title={isLocked ? 'Completed tasks are locked. Change status to edit.' : 'Click to change priority'}
           >
             {TASK_PRIORITIES.map((p) => (
               <option
@@ -241,10 +253,12 @@ export default function TaskCard({
 
         {/* Simple Due Date */}
         {task.dueDate && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-            <Calendar className="w-3 h-3" />
-            <span>Due: {formatDate(task.dueDate)}</span>
-          </span>
+          <div className="flex shrink-0 items-center text-[11px] text-stone-400">
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500 dark:text-stone-400">
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Due: {formatDate(task.dueDate)}</span>
+            </span>
+          </div>
         )}
       </div>
 
@@ -288,12 +302,12 @@ export default function TaskCard({
         )}
       </div>
 
-      {/* Footer: Quick Status transition */}
+      {/* Footer: Quick Status transition / Locked Info */}
       {onMoveStatus && (
       <div className="mt-2.5 pt-2 border-t border-[#E7E5E0] dark:border-stone-800/80 flex items-center justify-end">
-        {/* Quick status stepper — forward navigation */}
-          <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-1">
-            {/* → Forward button */}
+        {/* Quick status stepper or locked banner */}
+          <div onClick={(e) => e.stopPropagation()} className="w-full flex items-center justify-end gap-1">
+            {/* → Forward button for todo */}
             {task.status === 'todo' && (
               <div className="relative group/tooltip">
                 <button
@@ -311,6 +325,7 @@ export default function TaskCard({
               </div>
             )}
 
+            {/* → Forward button for in_progress */}
             {task.status === 'in_progress' && (
               <div className="relative group/tooltip">
                 <button
@@ -328,22 +343,19 @@ export default function TaskCard({
               </div>
             )}
 
+            {/* Locked banner in footer for completed task (exact h-7 height) */}
             {task.status === 'done' && (
-              <div className="relative group/tooltip">
-                <span className="inline-flex w-28 h-7 items-center justify-center gap-1.5 px-2 rounded-lg text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Completed
-                </span>
-                <div className="absolute bottom-full right-0 mb-2 hidden group-hover/tooltip:flex flex-col items-center pointer-events-none z-50">
-                  <div className="bg-stone-900 dark:bg-[#EFECE6] text-white dark:text-stone-900 text-[10px] font-medium px-2.5 py-1 rounded-md shadow-md whitespace-nowrap">
-                    This task is completed ✓
-                  </div>
-                  <div className="w-2 h-2 bg-stone-900 dark:bg-[#EFECE6] rotate-45 -mt-1"></div>
-                </div>
+              <div
+                className="w-full h-7 flex items-center justify-center gap-1.5 px-2 rounded-lg border border-emerald-200/80 bg-emerald-50/70 dark:border-emerald-800/50 dark:bg-emerald-950/30 text-[10.5px] font-medium text-emerald-800 dark:text-emerald-300"
+                title="This task is completed and locked (read-only). Change status to edit."
+              >
+                <Lock className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="truncate">Locked (read-only) • Change status to edit</span>
               </div>
             )}
           </div>
-      </div>
-        )}
+        </div>
+      )}
     </div>
   );
 }

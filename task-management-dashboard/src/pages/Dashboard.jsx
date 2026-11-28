@@ -1,5 +1,5 @@
-﻿import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { Plus, FolderOpen, Trash2, ChevronDown, Clock } from 'lucide-react';
+﻿import React, { useState, useMemo, useCallback } from 'react';
+import { Plus, FolderOpen, Trash2, ChevronDown, Lock } from 'lucide-react';
 import TaskCard from '../components/TaskCard';
 import StatCard from '../components/StatCard';
 import FilterBar from '../components/FilterBar';
@@ -388,14 +388,6 @@ export default function Dashboard({
                       Select All
                     </label>
                   </div>
-
-                  <button
-                    onClick={() => onOpenCreateModal(status.id)}
-                    className="p-1 rounded-lg text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 hover:bg-[#FFFDF9] dark:hover:bg-stone-800 transition"
-                    title={`Add task to ${status.label}`}
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
                 </div>
 
                 {/* Cards List */}
@@ -420,12 +412,6 @@ export default function Dashboard({
                     <div className="h-40 border-2 border-dashed border-[#E7E5E0] dark:border-stone-800 rounded-xl flex flex-col items-center justify-center text-stone-400 p-4 text-center">
                       <FolderOpen className="w-8 h-8 stroke-1 mb-2 text-stone-300 dark:text-stone-600" />
                       <p className="text-xs font-medium">No tasks in {status.label}</p>
-                      <button
-                        onClick={() => onOpenCreateModal(status.id)}
-                        className="mt-2 text-[11px] text-[#C86D3B] dark:text-amber-400 font-semibold hover:underline"
-                      >
-                        + Add a task
-                      </button>
                     </div>
                   )}
                 </div>
@@ -492,12 +478,22 @@ export default function Dashboard({
                           </div>
                         </td>
                         <td className="py-3.5 px-4 max-w-xs sm:max-w-md">
-                          <a
-                            href={`#/task/${task.id}`}
-                            className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-[#C86D3B] dark:group-hover:text-amber-400 block truncate"
-                          >
-                            {task.title}
-                          </a>
+                          <div className="flex items-center gap-1.5">
+                            <a
+                              href={`#/task/${task.id}`}
+                              className="font-semibold text-stone-900 dark:text-stone-100 group-hover:text-[#C86D3B] dark:group-hover:text-amber-400 block truncate"
+                            >
+                              {task.title}
+                            </a>
+                            {task.status === 'done' && (
+                              <span
+                                className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                                title="Completed & locked (read-only). Change status to edit."
+                              >
+                                <Lock className="w-2.5 h-2.5" /> Locked
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -550,18 +546,20 @@ export default function Dashboard({
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 whitespace-nowrap text-xs text-stone-600 dark:text-stone-400 font-medium">
+                        <td className="py-3.5 px-3 whitespace-nowrap text-xs text-stone-600 dark:text-stone-400 font-medium">
                           {formatDate(task.dueDate)}
                         </td>
 
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => onEditTask(task)}
-                              className="px-2 py-1 text-xs font-semibold text-[#C86D3B] dark:text-amber-400 hover:bg-[#EFECE6] dark:hover:bg-indigo-950/50 rounded-lg transition"
-                            >
-                              Edit
-                            </button>
+                            {task.status !== 'done' && (
+                              <button
+                                onClick={() => onEditTask(task)}
+                                className="px-2 py-1 text-xs font-semibold text-[#C86D3B] dark:text-amber-400 hover:bg-[#EFECE6] dark:hover:bg-indigo-950/50 rounded-lg transition"
+                              >
+                                Edit
+                              </button>
+                            )}
                             <button
                               onClick={() => onDeleteRequest(task)}
                               className="px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition"

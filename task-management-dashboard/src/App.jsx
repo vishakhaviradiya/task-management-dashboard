@@ -314,7 +314,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
   if (!authSession) {
     return (
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Home tasks={tasks} />} />
         <Route path="/login" element={<Login onLogin={handleLogin} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
