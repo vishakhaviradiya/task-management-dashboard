@@ -47,6 +47,7 @@ export default function TaskDetails({
   onAddComment,
   onDeleteComment,
   onUpdateComment,
+  currentUserName = 'Vishakha',
 }) {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -750,7 +751,7 @@ export default function TaskDetails({
         {activeTab === 'comments' && (
           <CommentsSection
             comments={task.comments || []}
-            onAddComment={(text) => onAddComment && onAddComment(task.id, text, 'Vishakha')}
+            onAddComment={(text) => onAddComment && onAddComment(task.id, text, currentUserName)}
             onUpdateComment={(commentId, text) =>
               onUpdateComment && onUpdateComment(task.id, commentId, text)
             }

@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -40,7 +40,6 @@ export default function Sidebar({
       icon: <LayoutDashboard className="w-4 h-4 transition-transform duration-200 ease-out group-hover:scale-110 group-hover:-rotate-6" />,
       highlightOnHover: true,
     },
-    // { to: '/dashboard', label: 'Tasks', icon: <CheckSquare className="w-4 h-4" /> },
     {
       
       to: '/recycle-bin',

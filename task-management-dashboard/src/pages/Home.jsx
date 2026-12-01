@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, LayoutDashboard, Sparkles } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const highlights = [
@@ -7,31 +7,7 @@ const highlights = [
   'Keep your team activity in one place',
 ];
 
-export default function Home({ tasks = [] }) {
-  const todoCount = tasks.filter((t) => t.status === 'todo').length;
-  const inProgressCount = tasks.filter((t) => t.status === 'in_progress').length;
-  const doneCount = tasks.filter((t) => t.status === 'done').length;
-  const previewTasks = tasks.slice(0, 3);
-
-  const getStatusBadge = (status) => {
-    if (status === 'in_progress') {
-      return {
-        label: 'In progress',
-        badgeClass: 'bg-amber-100/80 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
-      };
-    }
-    if (status === 'done') {
-      return {
-        label: 'Completed',
-        badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
-      };
-    }
-    return {
-      label: 'To do',
-      badgeClass: 'bg-[#EFECE6] text-stone-600 dark:bg-stone-800 dark:text-stone-300',
-    };
-  };
-
+export default function Home() {
   return (
     <div className="min-h-screen bg-[#FAF8F4] text-stone-900 dark:bg-stone-950 dark:text-stone-100">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-8">
@@ -51,7 +27,7 @@ export default function Home({ tasks = [] }) {
         </Link>
       </header>
 
-      <main className="mx-auto grid min-h-[calc(100vh-80px)] max-w-7xl items-center gap-14 px-6 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-16">
+      <main className="mx-auto grid min-h-[calc(100vh-80px)] max-w-7xl items-center gap-12 px-6 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-16">
         <section>
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-[#EFECE6] px-3.5 py-2 text-xs font-semibold text-[#9E4F24] dark:border-indigo-900/70 dark:bg-amber-950/50 dark:text-amber-300">
             <Sparkles className="h-4 w-4" />
@@ -89,54 +65,15 @@ export default function Home({ tasks = [] }) {
           </ul>
         </section>
 
-        <section className="relative mx-auto w-full max-w-xl">
-          <div className="absolute -inset-5 rounded-[2rem] bg-gradient-to-br from-indigo-200/70 via-purple-100/50 to-sky-100/70 blur-2xl dark:from-indigo-950/50 dark:via-purple-950/30 dark:to-sky-950/40" />
-          <div className="relative overflow-hidden rounded-3xl border border-stone-200/80 bg-[#FFFDF9] p-6 shadow-2xl shadow-slate-900/10 dark:border-stone-800 dark:bg-stone-900 sm:p-8">
-            <div className="flex items-center justify-between border-b border-[#E7E5E0] pb-5 dark:border-stone-800">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#C86D3B] dark:text-amber-400">
-                  Your workspace
-                </p>
-                <h2 className="mt-1 text-lg font-bold">Project overview</h2>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFECE6] text-[#C86D3B] dark:bg-amber-950 dark:text-amber-300">
-                <LayoutDashboard className="h-5 w-5" />
-              </span>
-            </div>
-
-            <div className="mt-6 grid grid-cols-3 gap-3">
-              {[
-                ['To do', String(todoCount).padStart(2, '0'), 'bg-[#EFECE6] dark:bg-stone-800'],
-                ['In progress', String(inProgressCount).padStart(2, '0'), 'bg-amber-50/70 dark:bg-amber-950/60'],
-                ['Completed', String(doneCount).padStart(2, '0'), 'bg-emerald-50 dark:bg-emerald-950/40'],
-              ].map(([label, count, color]) => (
-                <div key={label} className={`rounded-2xl p-4 ${color}`}>
-                  <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{label}</p>
-                  <p className="mt-2 text-2xl font-bold">{count}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-6 space-y-3">
-              {previewTasks.length > 0 ? (
-                previewTasks.map((task) => {
-                  const badge = getStatusBadge(task.status);
-                  return (
-                    <div
-                      key={task.id}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-[#E7E5E0] px-4 py-3 dark:border-stone-800"
-                    >
-                      <span className="truncate text-sm font-medium">{task.title}</span>
-                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${badge.badgeClass}`}>
-                        {badge.label}
-                      </span>
-                    </div>
-                  );
-                })
-              ) : (
-                <p className="text-center text-xs text-stone-400 py-4">No tasks yet</p>
-              )}
-            </div>
+        <section className="relative flex items-center justify-center">
+          <div className="absolute -inset-6 rounded-full bg-gradient-to-tr from-amber-200/40 via-purple-100/30 to-indigo-100/40 blur-3xl dark:from-amber-950/20 dark:via-purple-950/20 dark:to-indigo-950/20" />
+          <div className="relative overflow-hidden rounded-3xl border border-stone-200/70 bg-[#FFFDF9]/60 p-2 shadow-2xl shadow-stone-900/10 backdrop-blur-sm dark:border-stone-800 dark:bg-stone-900/60">
+            <img
+              src="/hero-illustration.jpg"
+              alt="Organix Workspace Illustration"
+              className="h-auto w-full rounded-2xl object-cover shadow-sm transition-transform duration-500 hover:scale-[1.02]"
+              loading="eager"
+            />
           </div>
         </section>
       </main>

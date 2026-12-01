@@ -33,6 +33,7 @@ export default function SubtaskDetails({
   onUpdateSubtaskComment,
   onDeleteSubtaskComment,
   teamMembers = [],
+  currentUserName = 'Vishakha',
 }) {
   const { taskId, subtaskId } = useParams();
   const navigate = useNavigate();
@@ -366,7 +367,7 @@ export default function SubtaskDetails({
           <CommentsSection
             comments={subtask.comments || []}
             onAddComment={(text) =>
-              onAddSubtaskComment && onAddSubtaskComment(task.id, subtask.id, text, 'Vishakha')
+              onAddSubtaskComment && onAddSubtaskComment(task.id, subtask.id, text, currentUserName)
             }
             onUpdateComment={(commentId, text) =>
               onUpdateSubtaskComment &&

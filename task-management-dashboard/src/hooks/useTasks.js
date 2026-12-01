@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import useLocalStorage from './useLocalStorage';
+import { supabase } from '../utils/supabaseClient';
 import { CURRENT_USER_NAME, INITIAL_TASKS, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
 
 /**
@@ -13,7 +14,8 @@ import { CURRENT_USER_NAME, INITIAL_TASKS, TASK_PRIORITIES, TASK_STATUSES } from
  * - Immutable array manipulation (spread, filter, map)
  */
 
-export function useTasks(onNotify) {
+export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
+  const actorName = currentUserName || CURRENT_USER_NAME;
   const [tasks, setTasks] = useLocalStorage('mini_trello_tasks', INITIAL_TASKS);
   const [deletedTasks, setDeletedTasks] = useLocalStorage('mini_trello_deleted_tasks', []);
   const [activityLogs, setActivityLogs] = useLocalStorage('mini_trello_activity_logs', [
@@ -23,7 +25,7 @@ export function useTasks(onNotify) {
       taskTitle: 'Design Dashboard UI Mockup',
       message: 'created this task',
       time: new Date(Date.now() - 3600000).toISOString(),
-      user: CURRENT_USER_NAME,
+      user: actorName,
     },
     {
       id: 'log-init-2',
@@ -31,7 +33,7 @@ export function useTasks(onNotify) {
       taskTitle: 'Build Login & Auth System',
       message: 'moved to In Progress',
       time: new Date(Date.now() - 1800000).toISOString(),
-      user: CURRENT_USER_NAME,
+      user: actorName,
     },
   ]);
 
@@ -43,10 +45,10 @@ export function useTasks(onNotify) {
       taskTitle: taskTitle || 'Task',
       message,
       time: new Date().toISOString(),
-      user: CURRENT_USER_NAME,
+      user: actorName,
     };
     setActivityLogs((prev) => [newLog, ...(prev || [])]);
-  }, [setActivityLogs]);
+  }, [setActivityLogs, actorName]);
 
   // Automatically migrate any legacy timestamp/random IDs (e.g. task-1795002160225-oe8f) to clean sequential IDs
   useEffect(() => {
@@ -114,6 +116,12 @@ export function useTasks(onNotify) {
     };
 
     setTasks((prevTasks) => [newTask, ...(prevTasks || [])]);
+    supabase
+  .from('tasks')
+  .insert([newTask])
+  .then(({ error }) => {
+    if (error) console.error('Supabase error:', error.message);
+  });
     logActivity('create', newTask.title, 'created this task');
     if (Array.isArray(newTask.assignees) && newTask.assignees.length > 0) {
       logActivity('assign', newTask.title, `assigned to ${newTask.assignees.join(', ')}`);
@@ -126,7 +134,7 @@ export function useTasks(onNotify) {
 
   // Update Task handler memoized with useCallback
   const updateTask = useCallback((id, updatedData) => {
-    const target = (tasks || []).find((task) => task.id === id);
+    const target = (tasks || []).find((task) => task.id === id || String(task.id) === String(id));
     if (!target) return;
 
     const sameValue = (previous, next, key) => {
@@ -149,7 +157,7 @@ export function useTasks(onNotify) {
     const updatedTitle = updatedData.title || target.title;
     setTasks((prevTasks) =>
       (prevTasks || []).map((task) =>
-        task.id === id ? { ...task, ...updatedData, updatedAt: new Date().toISOString() } : task
+        task.id === id || String(task.id) === String(id) ? { ...task, ...updatedData, updatedAt: new Date().toISOString() } : task
       )
     );
 
@@ -425,7 +433,7 @@ export function useTasks(onNotify) {
     logActivity('update', target.title, `removed subtask "${subtask.title}"`);
   }, [tasks, setTasks, logActivity]);
 
-  const addSubtaskComment = useCallback((taskId, subtaskId, text, author = 'Vishakha') => {
+  const addSubtaskComment = useCallback((taskId, subtaskId, text, author = actorName) => {
     if (!text || !text.trim()) return;
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
@@ -492,7 +500,7 @@ export function useTasks(onNotify) {
   }, [tasks, setTasks, logActivity]);
 
   // Comments handlers
-  const addComment = useCallback((taskId, text, author = 'Vishakha') => {
+  const addComment = useCallback((taskId, text, author = actorName) => {
     if (!text || !text.trim()) return;
     const target = (tasks || []).find((task) => task.id === taskId);
     if (!target) return;

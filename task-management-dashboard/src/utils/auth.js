@@ -1,52 +1,167 @@
-const AUTH_SESSION_KEY = 'organix_auth_session';
-export const DEMO_CREDENTIALS = {
-  email: 'demo@organix.local',
-  password: 'demo1234',
-};
+import { supabase } from './supabaseClient';
 
-export function getAuthSession() {
-  const storedSession = sessionStorage.getItem(AUTH_SESSION_KEY);
-  if (!storedSession) return null;
+const getFallbackName = (authUser) =>
+  authUser?.user_metadata?.name || authUser?.email?.split('@')[0] || 'User';
+
+/**
+ * Fetch or create the user's profile row in public.profiles.
+ * Falls back gracefully to auth metadata if the profiles table is not set up yet.
+ */
+async function syncUserProfile(authUser, { updateLoginTimestamp = false } = {}) {
+  if (!authUser) return null;
+
+  const fallbackProfile = {
+    id: authUser.id,
+    name: getFallbackName(authUser),
+    email: authUser.email,
+    role: 'Admin',
+  };
 
   try {
-    const session = JSON.parse(storedSession);
-    if (
-      session?.mode === 'demo' &&
-      session.token === 'demo-session' &&
-      session.user?.id === 'demo-user'
-    ) {
-      return session;
-    }
-  } catch {
-    sessionStorage.removeItem(AUTH_SESSION_KEY);
-    return null;
-  }
+    const { data: existingProfile, error: fetchError } = await supabase
+      .from('profiles')
+      .select('id, name, email, role')
+      .eq('id', authUser.id)
+      .maybeSingle();
 
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
-  return null;
+    if (fetchError) {
+      console.warn('Supabase profiles lookup skipped:', fetchError.message);
+      return fallbackProfile;
+    }
+
+    const now = new Date().toISOString();
+
+    if (!existingProfile) {
+      const newProfile = {
+        ...fallbackProfile,
+        ...(updateLoginTimestamp ? { last_login_at: now } : {}),
+      };
+      const { data: inserted, error: insertError } = await supabase
+        .from('profiles')
+        .upsert([newProfile], { onConflict: 'id' })
+        .select('id, name, email, role')
+        .maybeSingle();
+
+      if (insertError) {
+        console.warn('Supabase profile upsert skipped:', insertError.message);
+        return fallbackProfile;
+      }
+      return inserted || newProfile;
+    }
+
+    if (updateLoginTimestamp) {
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ last_login_at: now })
+        .eq('id', authUser.id);
+
+      if (updateError) {
+        console.warn('Supabase last_login_at update skipped:', updateError.message);
+      }
+    }
+
+    return {
+      ...fallbackProfile,
+      ...existingProfile,
+    };
+  } catch (err) {
+    console.warn('Profile sync failed, using auth metadata:', err);
+    return fallbackProfile;
+  }
 }
 
-export async function signIn({ email, password }) {
-  if (
-    email.trim().toLowerCase() !== DEMO_CREDENTIALS.email ||
-    password !== DEMO_CREDENTIALS.password
-  ) {
-    throw new Error('Use the demo email and password shown below the form.');
-  }
-
-  const session = {
-    mode: 'demo',
-    token: 'demo-session',
+function buildSession(supabaseSession, profile) {
+  if (!supabaseSession?.user) return null;
+  return {
+    mode: 'supabase',
+    token: supabaseSession.access_token,
     user: {
-      id: 'demo-user',
-      name: 'Demo User',
-      email: DEMO_CREDENTIALS.email,
+      id: supabaseSession.user.id,
+      name: profile?.name || getFallbackName(supabaseSession.user),
+      email: profile?.email || supabaseSession.user.email,
+      role: profile?.role || 'Admin',
     },
   };
-  sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
-  return session;
 }
 
-export function signOut() {
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
+// 1. Read active session directly from Supabase (no localStorage)
+export async function getCurrentSession() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data?.session) {
+    return null;
+  }
+  const profile = await syncUserProfile(data.session.user);
+  return buildSession(data.session, profile);
+}
+
+// 2. Listen for Supabase auth state changes (sign in, sign out, token refresh)
+export function subscribeToAuthChanges(callback) {
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange(async (_event, supabaseSession) => {
+    if (!supabaseSession?.user) {
+      callback(null);
+      return;
+    }
+    const profile = await syncUserProfile(supabaseSession.user);
+    callback(buildSession(supabaseSession, profile));
+  });
+
+  return () => subscription.unsubscribe();
+}
+
+// 3. Sign In with Supabase and sync profile in database
+export async function signIn({ email, password }) {
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const profile = await syncUserProfile(data.user, { updateLoginTimestamp: true });
+  return buildSession(data.session, profile);
+}
+
+// 4. Register (Sign Up) with Supabase and create profile in database
+export async function signUp({ email, password, name }) {
+  const cleanEmail = email.trim();
+  const cleanName = name?.trim() || cleanEmail.split('@')[0];
+
+  const { data, error } = await supabase.auth.signUp({
+    email: cleanEmail,
+    password,
+    options: {
+      data: {
+        name: cleanName,
+      },
+    },
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (data.session) {
+    const profile = await syncUserProfile(data.user, { updateLoginTimestamp: true });
+    return {
+      session: buildSession(data.session, profile),
+      requiresEmailConfirmation: false,
+    };
+  }
+
+  return {
+    session: null,
+    requiresEmailConfirmation: true,
+  };
+}
+
+// 5. Sign Out from Supabase
+export async function signOut() {
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    throw new Error(error.message);
+  }
 }

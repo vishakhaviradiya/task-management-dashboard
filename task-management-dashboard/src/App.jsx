@@ -19,7 +19,8 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import useTasks from './hooks/useTasks';
 import useLocalStorage from './hooks/useLocalStorage';
-import { getAuthSession, signIn, signOut } from './utils/auth';
+import { getCurrentSession, subscribeToAuthChanges, signIn, signOut } from './utils/auth';
+import { CURRENT_USER_NAME } from './utils/taskHelpers';
 
 // Initial notification welcoming the user
 const INITIAL_NOTIFICATIONS = [
@@ -50,7 +51,39 @@ const INITIAL_TEAM_MEMBERS = [
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [authSession, setAuthSession] = useState(getAuthSession);
+  const [authSession, setAuthSession] = useState(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  useEffect(() => {
+    let isMounted = true;
+    try {
+      window.localStorage.removeItem('organix_auth_session');
+    } catch {
+      // ignore storage cleanup errors
+    }
+
+    getCurrentSession()
+      .then((session) => {
+        if (isMounted) setAuthSession(session);
+      })
+      .finally(() => {
+        if (isMounted) setIsAuthLoading(false);
+      });
+
+    const unsubscribe = subscribeToAuthChanges((session) => {
+      if (isMounted) {
+        setAuthSession(session);
+        setIsAuthLoading(false);
+      }
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  const activeUserName = authSession?.user?.name || CURRENT_USER_NAME;
 
   // Dark/Light Theme State with LocalStorage persistence
   const [theme, setTheme] = useLocalStorage('mini_trello_theme', 'light');
@@ -155,7 +188,7 @@ export default function App() {
     updateComment,
     unassignTasksFromMember,
     recordActivity,
-  } = useTasks(showNotification);
+  } = useTasks(showNotification, activeUserName);
 
   const handleAddTeamMember = useCallback((member) => {
     if (teamMembers.some((item) => item.name.toLowerCase() === member.name.toLowerCase())) {
@@ -241,7 +274,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
   // Handler to submit new task
   const handleCreateTaskSubmit = useCallback(
     (newTaskData) => {
-      addTask({ ...newTaskData, status: createModal.defaultStatus || newTaskData.status });
+      addTask({ ...newTaskData, status: newTaskData.status || createModal.defaultStatus });
     },
     [addTask, createModal.defaultStatus]
   );
@@ -307,17 +340,35 @@ const [priorityFilter, setPriorityFilter] = useState('all');
     navigate('/dashboard', { replace: true });
   }, [navigate]);
 
-  const handleLogout = useCallback(() => {
-    signOut();
-    setAuthSession(null);
-    navigate('/', { replace: true });
+  const handleSignUpSuccess = useCallback((session) => {
+    setAuthSession(session);
+    navigate('/dashboard', { replace: true });
   }, [navigate]);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await signOut();
+    } catch (error) {
+      console.error('Supabase signOut error:', error);
+    } finally {
+      setAuthSession(null);
+      navigate('/', { replace: true });
+    }
+  }, [navigate]);
+
+  if (isAuthLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F4] text-sm font-semibold text-stone-600 dark:bg-stone-950 dark:text-stone-300">
+        Loading your workspace…
+      </div>
+    );
+  }
 
   if (!authSession) {
     return (
       <Routes>
         <Route path="/" element={<Home tasks={tasks} />} />
-        <Route path="/login" element={<Login onLogin={handleLogin} />} />
+        <Route path="/login" element={<Login onLogin={handleLogin} onSignUpSuccess={handleSignUpSuccess} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
@@ -409,6 +460,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
                   teamMembers={teamMembers}
+                  currentUserName={activeUserName}
                 />
               }
             />
@@ -434,6 +486,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onUpdateSubtaskComment={updateSubtaskComment}
                   onDeleteSubtaskComment={deleteSubtaskComment}
                   teamMembers={teamMembers}
+                  currentUserName={activeUserName}
                 />
               }
             />
@@ -450,7 +503,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
             />
             <Route
               path="/calendar"
-              element={<CalendarView tasks={tasks} />}
+              element={<CalendarView tasks={tasks} onUpdateTask={updateTask} />}
             />
             <Route
               path="/analytics"
@@ -474,6 +527,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
                   teamMembers={teamMembers}
+                  currentUserName={activeUserName}
                   autoEdit={true}
                 />
               }

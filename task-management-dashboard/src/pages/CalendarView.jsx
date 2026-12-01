@@ -72,7 +72,7 @@ const getDueHighlight = (task, todayKey) => {
   return null;
 };
 
-export default function CalendarView({ tasks = [] }) {
+export default function CalendarView({ tasks = [], onUpdateTask }) {
   const navigate = useNavigate();
   const [currentMonth, setCurrentMonth] = useState(() => {
     const today = new Date();
@@ -80,6 +80,8 @@ export default function CalendarView({ tasks = [] }) {
   });
   const [todayKey] = useState(() => toDateKey(new Date()));
   const [selectedDateKey, setSelectedDateKey] = useState(null);
+  const [draggedTaskId, setDraggedTaskId] = useState(null);
+  const [dragOverDateKey, setDragOverDateKey] = useState(null);
 
   const tasksByDate = useMemo(() => {
     const result = new Map();
@@ -145,7 +147,7 @@ export default function CalendarView({ tasks = [] }) {
             </h1>
           </div>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-            Tasks are shown on their due dates. Select a task to view its details.
+            Tasks are shown on their due dates. Drag and drop any task to reschedule it to a new date.
           </p>
         </div>
 
@@ -237,9 +239,45 @@ export default function CalendarView({ tasks = [] }) {
                           : ', no tasks due'
                       }`}
                       onClick={() => handleSelectDate(date)}
-                      className={`min-h-28 cursor-pointer p-2 transition ${
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = 'move';
+                        if (dragOverDateKey !== dateKey) {
+                          setDragOverDateKey(dateKey);
+                        }
+                      }}
+                      onDragEnter={(event) => {
+                        event.preventDefault();
+                        if (dragOverDateKey !== dateKey) {
+                          setDragOverDateKey(dateKey);
+                        }
+                      }}
+                      onDragLeave={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) {
+                          if (dragOverDateKey === dateKey) {
+                            setDragOverDateKey(null);
+                          }
+                        }
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setDragOverDateKey(null);
+                        setDraggedTaskId(null);
+                        const taskId = event.dataTransfer.getData('text/plain');
+                        if (taskId && onUpdateTask) {
+                          onUpdateTask(taskId, { dueDate: dateKey });
+                        }
+                      }}
+                      className={`min-h-28 relative cursor-pointer p-2 transition-all ${
                         isCurrentMonth ? workloadStyle.current : workloadStyle.adjacent
-                      } ${isSelectedDate ? 'ring-2 ring-inset ring-[#C86D3B]' : ''}`}
+                      } ${
+                        dragOverDateKey === dateKey
+                          ? 'ring-2 ring-dashed ring-[#C86D3B] bg-amber-100/80 dark:bg-amber-950/70 z-10 scale-[1.01]'
+                          : isSelectedDate
+                            ? 'ring-2 ring-inset ring-[#C86D3B]'
+                            : ''
+                      }`}
                     >
                       <div className="mb-1.5 flex items-center justify-between">
                         <button
@@ -271,20 +309,34 @@ export default function CalendarView({ tasks = [] }) {
                       <div className="space-y-1">
                         {dateTasks.slice(0, 3).map((task) => {
                           const dueHighlight = getDueHighlight(task, todayKey);
+                          const isBeingDragged = draggedTaskId === task.id || String(draggedTaskId) === String(task.id);
                           return (
                             <button
                               key={task.id}
                               type="button"
+                              draggable
+                              onDragStart={(event) => {
+                                event.stopPropagation();
+                                event.dataTransfer.setData('text/plain', String(task.id));
+                                event.dataTransfer.effectAllowed = 'move';
+                                setDraggedTaskId(task.id);
+                              }}
+                              onDragEnd={() => {
+                                setDraggedTaskId(null);
+                                setDragOverDateKey(null);
+                              }}
                               onClick={(event) => {
                                 event.stopPropagation();
                                 navigate(`/task/${task.id}`);
                               }}
                               title={
                                 dueHighlight
-                                  ? `${task.title} — ${dueHighlight.label}`
-                                  : task.title
+                                  ? `${task.title} — ${dueHighlight.label} (Drag to reschedule)`
+                                  : `${task.title} (Drag to reschedule)`
                               }
-                              className={`flex w-full items-center gap-1.5 truncate rounded-md px-1.5 py-1 text-left text-[10px] font-semibold transition hover:ring-1 hover:ring-indigo-400 ${
+                              className={`flex w-full items-center gap-1.5 truncate rounded-md px-1.5 py-1 text-left text-[10px] font-semibold cursor-grab active:cursor-grabbing transition hover:ring-1 hover:ring-indigo-400 ${
+                                isBeingDragged ? 'opacity-40 scale-95 ring-2 ring-indigo-400' : ''
+                              } ${
                                 STATUS_STYLES[task.status] || STATUS_STYLES.todo
                               } ${dueHighlight ? dueHighlight.ring : ''}`}
                             >
@@ -303,6 +355,12 @@ export default function CalendarView({ tasks = [] }) {
                           </p>
                         )}
                       </div>
+
+                      {dragOverDateKey === dateKey && (
+                        <div className="mt-1 flex items-center justify-center rounded border border-dashed border-[#C86D3B] bg-[#C86D3B]/10 py-0.5 text-[9px] font-bold text-[#9E4F24] dark:text-amber-300">
+                          Drop to move
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -344,12 +402,27 @@ export default function CalendarView({ tasks = [] }) {
                   TASK_PRIORITIES[1];
                 const dueHighlight = getDueHighlight(task, todayKey);
 
+                const isBeingDragged = draggedTaskId === task.id || String(draggedTaskId) === String(task.id);
                 return (
                   <button
                     key={task.id}
                     type="button"
+                    draggable
+                    onDragStart={(event) => {
+                      event.stopPropagation();
+                      event.dataTransfer.setData('text/plain', String(task.id));
+                      event.dataTransfer.effectAllowed = 'move';
+                      setDraggedTaskId(task.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedTaskId(null);
+                      setDragOverDateKey(null);
+                    }}
                     onClick={() => navigate(`/task/${task.id}`)}
-                    className={`w-full rounded-xl border p-3 text-left transition hover:border-indigo-200 hover:bg-[#EFECE6]/50 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/20 ${
+                    title="Click to view details, or drag onto a calendar date to reschedule"
+                    className={`w-full cursor-grab active:cursor-grabbing rounded-xl border p-3 text-left transition hover:border-indigo-200 hover:bg-[#EFECE6]/50 dark:hover:border-indigo-800 dark:hover:bg-indigo-950/20 ${
+                      isBeingDragged ? 'opacity-40 scale-95 ring-2 ring-indigo-400' : ''
+                    } ${
                       dueHighlight ? dueHighlight.ring : 'border-[#E7E5E0] dark:border-stone-800'
                     }`}
                   >
