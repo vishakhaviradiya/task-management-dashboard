@@ -15,12 +15,14 @@ async function syncUserProfile(authUser, { updateLoginTimestamp = false } = {}) 
     name: getFallbackName(authUser),
     email: authUser.email,
     role: 'Admin',
+    theme: 'light',
+    view_mode: 'board',
   };
 
   try {
     const { data: existingProfile, error: fetchError } = await supabase
       .from('profiles')
-      .select('id, name, email, role')
+      .select('id, name, email, role, theme, view_mode')
       .eq('id', authUser.id)
       .maybeSingle();
 
@@ -39,7 +41,7 @@ async function syncUserProfile(authUser, { updateLoginTimestamp = false } = {}) 
       const { data: inserted, error: insertError } = await supabase
         .from('profiles')
         .upsert([newProfile], { onConflict: 'id' })
-        .select('id, name, email, role')
+        .select('id, name, email, role, theme, view_mode')
         .maybeSingle();
 
       if (insertError) {
@@ -80,6 +82,8 @@ function buildSession(supabaseSession, profile) {
       name: profile?.name || getFallbackName(supabaseSession.user),
       email: profile?.email || supabaseSession.user.email,
       role: profile?.role || 'Admin',
+      theme: profile?.theme === 'dark' ? 'dark' : 'light',
+      viewMode: profile?.view_mode === 'list' ? 'list' : 'board',
     },
   };
 }
@@ -158,7 +162,20 @@ export async function signUp({ email, password, name }) {
   };
 }
 
-// 5. Sign Out from Supabase
+// 5. Update user preference columns (theme, view_mode) in Supabase public.profiles
+export async function updateUserPreference(userId, updates) {
+  if (!userId || !updates || Object.keys(updates).length === 0) return;
+  const { error } = await supabase
+    .from('profiles')
+    .update(updates)
+    .eq('id', userId);
+
+  if (error) {
+    console.warn('Supabase preference update skipped:', error.message);
+  }
+}
+
+// 6. Sign Out from Supabase
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) {

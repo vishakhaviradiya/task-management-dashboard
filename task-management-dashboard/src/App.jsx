@@ -18,25 +18,10 @@ import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import useTasks from './hooks/useTasks';
-import useLocalStorage from './hooks/useLocalStorage';
-import { getCurrentSession, subscribeToAuthChanges, signIn, signOut } from './utils/auth';
+import useTeamMembers from './hooks/useTeamMembers';
+import useNotifications from './hooks/useNotifications';
+import { getCurrentSession, subscribeToAuthChanges, signIn, signOut, updateUserPreference } from './utils/auth';
 import { CURRENT_USER_NAME } from './utils/taskHelpers';
-
-// Initial notification welcoming the user
-const INITIAL_NOTIFICATIONS = [
-  {
-    id: 1,
-    type: 'info',
-    title: 'Welcome to Organix!',
-    message: 'Sprint 3 has started with 8 tasks on your board.',
-    time: 'Today',
-    read: false,
-  },
-];
-
-const INITIAL_TEAM_MEMBERS = [
-  { id: 'member-you', name: 'You', role: 'Admin' },
-];
 
 /**
  * Main App Component.
@@ -85,9 +70,29 @@ export default function App() {
 
   const activeUserName = authSession?.user?.name || CURRENT_USER_NAME;
 
-  // Dark/Light Theme State with LocalStorage persistence
-  const [theme, setTheme] = useLocalStorage('mini_trello_theme', 'light');
+  // Dark/Light Theme & Dashboard View Mode synced with Supabase public.profiles
+  const [theme, setTheme] = useState('light');
+  const [viewMode, setViewMode] = useState('board');
   const isDarkMode = theme === 'dark';
+
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem('mini_trello_theme');
+      window.localStorage.removeItem('dashboard_view_mode');
+    } catch {
+      // ignore storage cleanup errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authSession?.user) {
+      setTheme(authSession.user.theme === 'dark' ? 'dark' : 'light');
+      setViewMode(authSession.user.viewMode === 'list' ? 'list' : 'board');
+    } else {
+      setTheme('light');
+      setViewMode('board');
+    }
+  }, [authSession?.user?.id, authSession?.user?.theme, authSession?.user?.viewMode, authSession]);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -98,69 +103,37 @@ export default function App() {
   }, [isDarkMode]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  }, [setTheme]);
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    if (authSession?.user?.id) {
+      setAuthSession((prev) =>
+        prev?.user ? { ...prev, user: { ...prev.user, theme: nextTheme } } : prev
+      );
+      updateUserPreference(authSession.user.id, { theme: nextTheme });
+    }
+  }, [theme, authSession?.user?.id]);
 
-  // Notifications State (persisted in LocalStorage)
-  const [notifications, setNotifications] = useLocalStorage(
-    'mini_trello_notifications',
-    INITIAL_NOTIFICATIONS
-  );
-  const [teamMembers, setTeamMembers] = useLocalStorage(
-    'mini_trello_team_members',
-    INITIAL_TEAM_MEMBERS
-  );
-  const [teamInvites, setTeamInvites] = useLocalStorage('mini_trello_team_invites', []);
+  const handleViewModeChange = useCallback((nextMode) => {
+    const normalizedMode = nextMode === 'list' ? 'list' : 'board';
+    setViewMode(normalizedMode);
+    if (authSession?.user?.id) {
+      setAuthSession((prev) =>
+        prev?.user ? { ...prev, user: { ...prev.user, viewMode: normalizedMode } } : prev
+      );
+      updateUserPreference(authSession.user.id, { view_mode: normalizedMode });
+    }
+  }, [authSession?.user?.id]);
 
-  // Floating Toast Notification state
-  const [toast, setToast] = useState(null);
-
-  // Show Toast AND save to Notification Center History
-  const showNotification = useCallback(
-    (type, title, message) => {
-      // 1. Show floating toast
-      setToast({ type, title, message });
-
-      // 2. Add to notification dropdown list
-      const newItem = {
-        id: Date.now() + Math.random(),
-        type,
-        title,
-        message,
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        read: false,
-      };
-      setNotifications((prev) => [newItem, ...(prev || [])]);
-    },
-    [setNotifications]
-  );
-
-  // Auto-dismiss floating toast after 4 seconds
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => {
-      setToast(null);
-    }, 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
-  // Clear all notifications
-  const handleClearNotifications = useCallback(() => {
-    setNotifications([]);
-  }, [setNotifications]);
-
-  // Mark all notifications as read
-  const handleMarkAllRead = useCallback(() => {
-    setNotifications((prev) => (prev || []).map((n) => ({ ...n, read: true })));
-  }, [setNotifications]);
-
-  // Remove single notification
-  const handleRemoveNotification = useCallback(
-    (id) => {
-      setNotifications((prev) => (prev || []).filter((n) => n.id !== id));
-    },
-    [setNotifications]
-  );
+  // Notifications & Floating Toast (synced with Supabase public.notifications)
+  const {
+    notifications,
+    toast,
+    dismissToast,
+    showNotification,
+    clearNotifications: handleClearNotifications,
+    markAllRead: handleMarkAllRead,
+    removeNotification: handleRemoveNotification,
+  } = useNotifications(authSession?.user?.id);
 
   // Tasks Management custom hook (synced with Supabase public.tasks)
   const {
@@ -191,65 +164,20 @@ export default function App() {
     recordActivity,
   } = useTasks(showNotification, activeUserName, authSession?.user?.id);
 
-  const handleAddTeamMember = useCallback((member) => {
-    if (teamMembers.some((item) => item.name.toLowerCase() === member.name.toLowerCase())) {
-      showNotification('error', 'Member Already Exists', `${member.name} is already in your team.`);
-      return false;
-    }
-    setTeamMembers((previous) => [...previous, member]);
-    recordActivity('member_added', member.name, `added to the team as ${member.role}`);
-    showNotification('success', 'Team Member Added', `${member.name} was added to your team.`);
-    return true;
-  }, [teamMembers, setTeamMembers, showNotification, recordActivity]);
-
-  const handleRemoveTeamMember = useCallback((memberId) => {
-    const member = teamMembers.find((item) => item.id === memberId);
-    if (!member) return;
-    const unassignedCount = unassignTasksFromMember(member.name);
-    setTeamMembers((previous) => previous.filter((item) => item.id !== memberId));
-    recordActivity('member_removed', member.name, 'removed from the team');
-    const assignmentMessage = unassignedCount
-      ? ` and unassigned from ${unassignedCount} task${unassignedCount === 1 ? '' : 's'}`
-      : '';
-    showNotification('info', 'Team Member Removed', `${member.name} was removed from your team${assignmentMessage}.`);
-  }, [teamMembers, setTeamMembers, showNotification, unassignTasksFromMember, recordActivity]);
-
-  const handleUpdateTeamMember = useCallback((memberId, updates) => {
-    const member = teamMembers.find((item) => item.id === memberId);
-    if (!member) return;
-    const changedKeys = Object.keys(updates).filter((key) => member[key] !== updates[key]);
-    if (changedKeys.length === 0) return;
-    setTeamMembers((previous) =>
-      previous.map((member) => (
-        member.id === memberId ? { ...member, ...updates } : member
-      ))
-    );
-    const description = changedKeys.includes('role')
-      ? `role changed from ${member.role} to ${updates.role}`
-      : 'profile photo updated';
-    recordActivity('member_updated', member.name, description);
-  }, [teamMembers, setTeamMembers, recordActivity]);
-
-  const handleInviteTeamMember = useCallback((invite) => {
-    const alreadyInvited = (teamInvites || []).some(
-      (item) => item.email.toLowerCase() === invite.email.toLowerCase()
-    );
-    if (alreadyInvited) {
-      showNotification('error', 'Invite Already Exists', `${invite.email} already has a pending invite.`);
-      return false;
-    }
-    setTeamInvites((previous) => [invite, ...(previous || [])]);
-    recordActivity('invite_saved', invite.email, `invited as ${invite.role}`);
-    showNotification('info', 'Invite Saved', `An invite for ${invite.email} was saved locally. No email was sent.`);
-    return true;
-  }, [teamInvites, setTeamInvites, showNotification, recordActivity]);
-
-  const handleCancelTeamInvite = useCallback((inviteId) => {
-    const invite = (teamInvites || []).find((item) => item.id === inviteId);
-    if (!invite) return;
-    setTeamInvites((previous) => previous.filter((invite) => invite.id !== inviteId));
-    recordActivity('invite_cancelled', invite.email, 'pending invite cancelled');
-  }, [teamInvites, setTeamInvites, recordActivity]);
+  const {
+    teamMembers,
+    teamInvites,
+    addMember: handleAddTeamMember,
+    removeMember: handleRemoveTeamMember,
+    updateMember: handleUpdateTeamMember,
+    inviteMember: handleInviteTeamMember,
+    cancelInvite: handleCancelTeamInvite,
+  } = useTeamMembers({
+    userId: authSession?.user?.id,
+    onNotify: showNotification,
+    recordActivity,
+    unassignTasksFromMember,
+  });
 
   // Global search & category filter lifted up to App/Navbar
   const [searchTerm, setSearchTerm] = useState('');
@@ -444,6 +372,8 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onStatusChange={setStatusFilter}
                   priorityFilter={priorityFilter}
                   onPriorityChange={setPriorityFilter}
+                  viewMode={viewMode}
+                  onViewModeChange={handleViewModeChange}
                   onOpenCreateModal={handleOpenCreateModal}
                 />
               }
@@ -590,7 +520,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
       />
 
       {/* Floating Toast Notification */}
-      <Toast toast={toast} onClose={() => setToast(null)} />
+      <Toast toast={toast} onClose={dismissToast} />
 
       {/* Slide-over Activity History Drawer */}
       <ActivityDrawer

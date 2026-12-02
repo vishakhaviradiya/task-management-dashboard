@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect } from 'react';
-import useLocalStorage from './useLocalStorage';
 import { supabase } from '../utils/supabaseClient';
 import { CURRENT_USER_NAME, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
 
@@ -15,6 +14,7 @@ const DB_TASK_COLUMNS = [
   'createdAt',
   'updatedAt',
   'deleted_at',
+  'deleted_by',
   'assignees',
   'tags',
   'subtasks',
@@ -28,6 +28,7 @@ const normalizeTaskFromDb = (row) => ({
   subtasks: Array.isArray(row?.subtasks) ? row.subtasks : [],
   comments: Array.isArray(row?.comments) ? row.comments : [],
   deletedAt: row?.deleted_at || row?.deletedAt || null,
+  deletedBy: row?.deleted_by || row?.deletedBy || null,
 });
 
 const toDbPayload = (data) => {
@@ -40,17 +41,26 @@ const toDbPayload = (data) => {
   return payload;
 };
 
+const normalizeLogFromDb = (row) => ({
+  id: row.id,
+  type: row.type,
+  taskTitle: row.task_title || row.taskTitle || 'Task',
+  message: row.message,
+  time: row.created_at || row.time || new Date().toISOString(),
+  user: row.actor_name || row.user || CURRENT_USER_NAME,
+});
+
 /**
- * Custom hook for Task Management operations backed by Supabase `public.tasks`.
+ * Custom hook for Task Management operations backed by Supabase `public.tasks` and `public.activity_logs`.
  */
 export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId = null) {
   const actorName = currentUserName || CURRENT_USER_NAME;
   const [tasks, setTasks] = useState([]);
   const [deletedTasks, setDeletedTasks] = useState([]);
   const [isLoading, setIsLoading] = useState(Boolean(userId));
-  const [activityLogs, setActivityLogs] = useLocalStorage('mini_trello_activity_logs', []);
+  const [activityLogs, setActivityLogs] = useState([]);
 
-  // Helper function to append activity log
+  // Helper function to append activity log and persist to Supabase `public.activity_logs`
   const logActivity = useCallback((type, taskTitle, message) => {
     const newLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
@@ -61,45 +71,78 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       user: actorName,
     };
     setActivityLogs((prev) => [newLog, ...(prev || [])]);
-  }, [setActivityLogs, actorName]);
 
-  // Clear legacy localStorage task keys once so tasks come strictly from Supabase
+    if (userId) {
+      supabase
+        .from('activity_logs')
+        .insert([
+          {
+            id: newLog.id,
+            user_id: userId,
+            type: newLog.type,
+            task_title: newLog.taskTitle,
+            message: newLog.message,
+            actor_name: newLog.user,
+            created_at: newLog.time,
+          },
+        ])
+        .then(({ error }) => {
+          if (error) {
+            console.warn('Supabase activity log insert skipped:', error.message);
+          }
+        });
+    }
+  }, [actorName, userId]);
+
+  // Clear legacy localStorage task and activity keys so data comes strictly from Supabase
   useEffect(() => {
     try {
       window.localStorage.removeItem('mini_trello_tasks');
       window.localStorage.removeItem('mini_trello_deleted_tasks');
+      window.localStorage.removeItem('mini_trello_activity_logs');
     } catch {
       // ignore storage cleanup errors
     }
   }, []);
 
-  // Load all shared team tasks & Recycle Bin from Supabase when authenticated
+  // Load all shared team tasks, Recycle Bin & activity logs from Supabase when authenticated
   const fetchTasksFromDb = useCallback(async () => {
     if (!userId) {
       setTasks([]);
       setDeletedTasks([]);
+      setActivityLogs([]);
       setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('tasks')
-        .select('*')
-        .order('createdAt', { ascending: false });
+      const [tasksRes, logsRes] = await Promise.all([
+        supabase.from('tasks').select('*').order('createdAt', { ascending: false }),
+        supabase
+          .from('activity_logs')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200),
+      ]);
 
-      if (error) {
-        console.error('Supabase fetch tasks error:', error.message);
+      if (tasksRes.error) {
+        console.error('Supabase fetch tasks error:', tasksRes.error.message);
         if (onNotify) {
-          onNotify('error', 'Failed to Load Tasks', error.message);
+          onNotify('error', 'Failed to Load Tasks', tasksRes.error.message);
         }
         return;
       }
 
-      const normalized = (data || []).map(normalizeTaskFromDb);
+      const normalized = (tasksRes.data || []).map(normalizeTaskFromDb);
       setTasks(normalized.filter((t) => !t.deleted_at));
       setDeletedTasks(normalized.filter((t) => Boolean(t.deleted_at)));
+
+      if (logsRes.error) {
+        console.warn('Supabase fetch activity logs skipped:', logsRes.error.message);
+      } else {
+        setActivityLogs((logsRes.data || []).map(normalizeLogFromDb));
+      }
     } catch (err) {
       console.error('Unexpected error fetching tasks:', err);
     } finally {
@@ -277,17 +320,17 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     const deletedAt = new Date().toISOString();
     setTasks((prevTasks) => (prevTasks || []).filter((task) => task.id !== id));
     setDeletedTasks((prevTasks) => [
-      { ...target, deletedAt, deleted_at: deletedAt },
+      { ...target, deletedAt, deleted_at: deletedAt, deletedBy: actorName, deleted_by: actorName },
       ...(prevTasks || []).filter((task) => task.id !== id),
     ]);
 
-    persistTaskUpdate(id, { deleted_at: deletedAt }, 'Failed to Move Task to Recycle Bin');
+    persistTaskUpdate(id, { deleted_at: deletedAt, deleted_by: actorName }, 'Failed to Move Task to Recycle Bin');
 
     if (onNotify) {
       onNotify('info', 'Task moved to Recycle Bin', `"${target.title}" can be restored from the Recycle Bin.`);
     }
     logActivity('delete', target.title, 'moved to Recycle Bin');
-  }, [tasks, persistTaskUpdate, onNotify, logActivity]);
+  }, [tasks, actorName, persistTaskUpdate, onNotify, logActivity]);
 
   // Bulk Soft Delete multiple tasks at once
   const deleteMultipleTasks = useCallback((ids) => {
@@ -298,14 +341,20 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     const deletedAt = new Date().toISOString();
     setTasks((prevTasks) => (prevTasks || []).filter((task) => !ids.includes(task.id)));
     setDeletedTasks((prevTasks) => [
-      ...tasksToDelete.map((task) => ({ ...task, deletedAt, deleted_at: deletedAt })),
+      ...tasksToDelete.map((task) => ({
+        ...task,
+        deletedAt,
+        deleted_at: deletedAt,
+        deletedBy: actorName,
+        deleted_by: actorName,
+      })),
       ...(prevTasks || []).filter((task) => !ids.includes(task.id)),
     ]);
 
     if (userId) {
       supabase
         .from('tasks')
-        .update({ deleted_at: deletedAt })
+        .update({ deleted_at: deletedAt, deleted_by: actorName })
         .in('id', ids)
         .then(({ error }) => {
           if (error) {
@@ -324,7 +373,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       );
     }
     logActivity('delete', `${tasksToDelete.length} tasks`, 'moved to Recycle Bin');
-  }, [tasks, userId, onNotify, logActivity, fetchTasksFromDb]);
+  }, [tasks, actorName, userId, onNotify, logActivity, fetchTasksFromDb]);
 
   // Restore Task from Recycle Bin
   const restoreTask = useCallback((id) => {
@@ -338,12 +387,13 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       return;
     }
 
-    const restoredTask = { ...target, deleted_at: null };
+    const restoredTask = { ...target, deleted_at: null, deleted_by: null };
     delete restoredTask.deletedAt;
+    delete restoredTask.deletedBy;
     setTasks((prevTasks) => [restoredTask, ...(prevTasks || [])]);
     setDeletedTasks((prevTasks) => (prevTasks || []).filter((task) => task.id !== id));
 
-    persistTaskUpdate(id, { deleted_at: null }, 'Failed to Restore Task');
+    persistTaskUpdate(id, { deleted_at: null, deleted_by: null }, 'Failed to Restore Task');
 
     if (onNotify) {
       onNotify('success', 'Task Restored', `"${target.title}" was restored to the dashboard.`);

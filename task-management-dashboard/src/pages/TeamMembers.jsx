@@ -287,7 +287,7 @@ export default function TeamMembers({
             </button>
           </form>
           <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-            This saves a local pending invite only; no email is sent.
+            Saves a pending invite in your workspace; no email is sent automatically.
           </p>
           {inviteError && <p className="mt-2 text-xs font-medium text-rose-600">{inviteError}</p>}
         </section>
@@ -572,7 +572,7 @@ export default function TeamMembers({
             <div>
               <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Pending invites</h2>
               <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                Saved locally; these invitations have not been emailed.
+                Synced with your workspace; these invitations have not been emailed.
               </p>
             </div>
             <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">

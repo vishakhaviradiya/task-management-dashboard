@@ -34,30 +34,20 @@ export default function Dashboard({
   onSelectCategory,
   statusFilter,          
   onStatusChange,     
-  priorityFilter,        
+  priorityFilter,
   onPriorityChange,
+  viewMode = 'board',
+  onViewModeChange,
   onOpenCreateModal,
 }) {
   const navigate = useNavigate();
 
-  // View mode: 'board' or 'list' (persisted so navigation back from a task preserves active view)
-  const [viewMode, setViewMode] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dashboard_view_mode');
-      return saved === 'list' || saved === 'board' ? saved : 'board';
-    } catch {
-      return 'board';
-    }
-  });
-
-  const handleViewModeChange = useCallback((mode) => {
-    setViewMode(mode);
-    try {
-      localStorage.setItem('dashboard_view_mode', mode);
-    } catch {
-      // ignore
-    }
-  }, []);
+  const handleViewModeChange = useCallback(
+    (mode) => {
+      onViewModeChange?.(mode);
+    },
+    [onViewModeChange]
+  );
 
   // Filter & Sort states
   const setStatusFilter = onStatusChange;       

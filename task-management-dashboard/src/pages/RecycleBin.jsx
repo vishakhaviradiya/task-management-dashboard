@@ -102,6 +102,7 @@ export default function RecycleBin({
                   )}
                   <p className="mt-2 text-[11px] text-stone-400 dark:text-stone-500">
                     Deleted {deletedDateLabel}
+                    {task.deletedBy ? ` · Deleted by ${task.deletedBy}` : ''}
                     {task.dueDate ? ` · Due ${formatDate(task.dueDate)}` : ''}
                   </p>
                 </div>
