@@ -375,6 +375,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   viewMode={viewMode}
                   onViewModeChange={handleViewModeChange}
                   onOpenCreateModal={handleOpenCreateModal}
+                  currentUserName={activeUserName}
                 />
               }
             />

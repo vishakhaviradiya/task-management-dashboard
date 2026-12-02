@@ -6,7 +6,7 @@ import StatCard from '../components/StatCard';
 import FilterBar from '../components/FilterBar';
 import Pagination from '../components/Pagination';
 import ConfirmModal from '../components/ConfirmModal';
-import { TASK_STATUSES, formatDate, formatTaskId, getAssigneeLabel, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
+import { TASK_STATUSES, CURRENT_USER_NAME, formatDate, formatTaskId, getAssigneeLabel, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 
 /**
  * Dashboard Page Component.
@@ -39,6 +39,7 @@ export default function Dashboard({
   viewMode = 'board',
   onViewModeChange,
   onOpenCreateModal,
+  currentUserName = CURRENT_USER_NAME,
 }) {
   const navigate = useNavigate();
 
@@ -98,10 +99,14 @@ export default function Dashboard({
     };
   }, [tasks]);
 
+  // My Tasks (Assigned to Me) toggle
+  const [onlyMyTasks, setOnlyMyTasks] = useState(false);
+
   const hasActiveFilters = Boolean(
     statusFilter !== 'all' ||
     priorityFilter !== 'all' ||
     selectedCategory !== 'all' ||
+    onlyMyTasks ||
     searchTerm.trim() !== ''
   );
 
@@ -110,9 +115,15 @@ export default function Dashboard({
     setPriorityFilter('all');
     onSelectCategory('all');
     onSearchChange('');
+    setOnlyMyTasks(false);
     setTableSort({ column: null, direction: 'asc' });
     setCurrentPage(1);
   }, [onSelectCategory, onSearchChange]);
+
+  const handleToggleMyTasks = useCallback(() => {
+    setOnlyMyTasks((prev) => !prev);
+    setCurrentPage(1);
+  }, []);
 
   // 2. useMemo for Filtered and Sorted Tasks
   const filteredAndSortedTasks = useMemo(() => {
@@ -141,6 +152,22 @@ export default function Dashboard({
     // Category filter
     if (selectedCategory !== 'all') {
       result = result.filter((t) => t.category === selectedCategory);
+    }
+
+    // My Tasks (Assigned to Me) filter
+    if (onlyMyTasks) {
+      const normalizedUser = (currentUserName || '').trim().toLowerCase();
+      const isPrimaryUser =
+        normalizedUser === CURRENT_USER_NAME.toLowerCase() ||
+        (normalizedUser !== '' && CURRENT_USER_NAME.toLowerCase().startsWith(normalizedUser));
+
+      result = result.filter((t) => {
+        if (!Array.isArray(t.assignees) || t.assignees.length === 0) return false;
+        return t.assignees.some((assignee) => {
+          const val = String(assignee || '').trim().toLowerCase();
+          return val === normalizedUser || (isPrimaryUser && val === 'you');
+        });
+      });
     }
 
     // Sorting
@@ -203,6 +230,8 @@ export default function Dashboard({
     statusFilter,
     priorityFilter,
     selectedCategory,
+    onlyMyTasks,
+    currentUserName,
     sortBy,
     viewMode,
     tableSort,
@@ -410,6 +439,8 @@ export default function Dashboard({
         onPriorityChange={setPriorityFilter}
         categoryFilter={selectedCategory}
         onCategoryChange={onSelectCategory}
+        onlyMyTasks={onlyMyTasks}
+        onToggleMyTasks={handleToggleMyTasks}
         sortBy={sortBy}
         onSortChange={setSortBy}
         viewMode={viewMode}

@@ -154,6 +154,71 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     fetchTasksFromDb();
   }, [fetchTasksFromDb]);
 
+  // Live Realtime Sync for tasks & activity_logs (updates all open screens without F5)
+  useEffect(() => {
+    if (!userId) return undefined;
+
+    const upsertById = (list, item) => {
+      const exists = (list || []).some((entry) => entry.id === item.id);
+      return exists
+        ? list.map((entry) => (entry.id === item.id ? item : entry))
+        : [item, ...(list || [])];
+    };
+
+    const channel = supabase
+      .channel(`tasks-realtime-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'tasks' },
+        (payload) => {
+          console.info('Realtime task event:', payload.eventType, payload.new || payload.old);
+          if (payload.eventType === 'DELETE') {
+            const removedId = payload.old?.id;
+            if (!removedId) return;
+            setTasks((prev) => (prev || []).filter((t) => t.id !== removedId));
+            setDeletedTasks((prev) => (prev || []).filter((t) => t.id !== removedId));
+            return;
+          }
+
+          if (!payload.new) return;
+          const incoming = normalizeTaskFromDb(payload.new);
+
+          if (incoming.deleted_at) {
+            setTasks((prev) => (prev || []).filter((t) => t.id !== incoming.id));
+            setDeletedTasks((prev) => upsertById(prev, incoming));
+          } else {
+            setDeletedTasks((prev) => (prev || []).filter((t) => t.id !== incoming.id));
+            setTasks((prev) => upsertById(prev, incoming));
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'activity_logs' },
+        (payload) => {
+          if (!payload.new) return;
+          const incomingLog = normalizeLogFromDb(payload.new);
+          setActivityLogs((prev) => {
+            if ((prev || []).some((log) => log.id === incomingLog.id)) {
+              return prev;
+            }
+            return [incomingLog, ...(prev || [])];
+          });
+        }
+      )
+      .subscribe((status, err) => {
+        if (err) {
+          console.warn('Supabase Realtime error:', err.message);
+        } else if (status === 'SUBSCRIBED') {
+          console.info('Supabase Realtime connected for tasks & activity_logs');
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId]);
+
   // Shared helper to persist task updates to Supabase
   const persistTaskUpdate = useCallback(async (id, updates, errorTitle = 'Sync Failed') => {
     if (!userId) return true;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Filter, ArrowUpDown, Kanban, Table, RotateCcw, ChevronDown } from 'lucide-react';
+import { Filter, ArrowUpDown, Kanban, Table, RotateCcw, ChevronDown, User } from 'lucide-react';
 import { TASK_STATUSES, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 
 /**
@@ -18,6 +18,8 @@ export default function FilterBar({
   onPriorityChange,
   categoryFilter,
   onCategoryChange,
+  onlyMyTasks = false,
+  onToggleMyTasks,
   sortBy,
   onSortChange,
   viewMode,
@@ -105,6 +107,24 @@ export default function FilterBar({
           </select>
           <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
         </div>
+
+        {/* My Tasks (Assigned to Me) Toggle Button */}
+        {onToggleMyTasks && (
+          <button
+            type="button"
+            onClick={onToggleMyTasks}
+            aria-pressed={onlyMyTasks}
+            title="Show only tasks assigned to me"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+              onlyMyTasks
+                ? 'bg-[#C86D3B] text-white border-[#C86D3B] shadow-xs'
+                : 'bg-[#FAF8F4] dark:bg-stone-800 border-[#E7E5E0] dark:border-stone-700/80 text-stone-700 dark:text-stone-300 hover:border-[#C86D3B]/50 hover:text-[#C86D3B] dark:hover:text-amber-400'
+            }`}
+          >
+            <User className="w-3.5 h-3.5" />
+            <span>My Tasks</span>
+          </button>
+        )}
 
         {/* Reset Filter Button */}
         {hasActiveFilters && (

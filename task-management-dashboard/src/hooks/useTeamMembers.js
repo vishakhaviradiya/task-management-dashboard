@@ -118,6 +118,59 @@ export function useTeamMembers({
     fetchTeamInvites();
   }, [fetchTeamMembers, fetchTeamInvites]);
 
+  // Live Realtime Sync for team_members & team_invites
+  useEffect(() => {
+    if (!userId) return undefined;
+
+    const channel = supabase
+      .channel(`team-realtime-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'team_members' },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            const removedId = payload.old?.id;
+            if (!removedId) return;
+            setTeamMembers((prev) => (prev || []).filter((m) => m.id !== removedId));
+            return;
+          }
+          if (!payload.new) return;
+          const incoming = normalizeMemberFromDb(payload.new);
+          setTeamMembers((prev) => {
+            const exists = (prev || []).some((m) => m.id === incoming.id);
+            return exists
+              ? prev.map((m) => (m.id === incoming.id ? incoming : m))
+              : [...(prev || []), incoming];
+          });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'team_invites' },
+        (payload) => {
+          if (payload.eventType === 'DELETE') {
+            const removedId = payload.old?.id;
+            if (!removedId) return;
+            setTeamInvites((prev) => (prev || []).filter((inv) => inv.id !== removedId));
+            return;
+          }
+          if (!payload.new) return;
+          const incoming = normalizeInviteFromDb(payload.new);
+          setTeamInvites((prev) => {
+            const exists = (prev || []).some((inv) => inv.id === incoming.id);
+            return exists
+              ? prev.map((inv) => (inv.id === incoming.id ? incoming : inv))
+              : [incoming, ...(prev || [])];
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId]);
+
   const addMember = useCallback((member) => {
     if (teamMembers.some((item) => item.name.toLowerCase() === member.name.toLowerCase())) {
       onNotify?.('error', 'Member Already Exists', `${member.name} is already in your team.`);
