@@ -99,14 +99,43 @@ export default function Dashboard({
     };
   }, [tasks]);
 
-  // My Tasks (Assigned to Me) toggle
-  const [onlyMyTasks, setOnlyMyTasks] = useState(false);
+  // Assignee filter ('all' | 'unassigned' | <assigneeName>)
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
+
+  const assigneeOptions = useMemo(() => {
+    let unassignedCount = 0;
+    const countsByPerson = new Map();
+
+    tasks.forEach((task) => {
+      const assignees = Array.isArray(task.assignees) ? task.assignees.filter(Boolean) : [];
+      if (assignees.length === 0) {
+        unassignedCount += 1;
+        return;
+      }
+      assignees.forEach((name) => {
+        countsByPerson.set(name, (countsByPerson.get(name) || 0) + 1);
+      });
+    });
+
+    const options = Array.from(countsByPerson.entries())
+      .map(([name, count]) => ({
+        value: name,
+        label: getAssigneeLabel(name),
+        count,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    if (unassignedCount > 0) {
+      options.push({ value: 'unassigned', label: 'Unassigned', count: unassignedCount });
+    }
+    return options;
+  }, [tasks]);
 
   const hasActiveFilters = Boolean(
     statusFilter !== 'all' ||
     priorityFilter !== 'all' ||
     selectedCategory !== 'all' ||
-    onlyMyTasks ||
+    assigneeFilter !== 'all' ||
     searchTerm.trim() !== ''
   );
 
@@ -115,13 +144,13 @@ export default function Dashboard({
     setPriorityFilter('all');
     onSelectCategory('all');
     onSearchChange('');
-    setOnlyMyTasks(false);
+    setAssigneeFilter('all');
     setTableSort({ column: null, direction: 'asc' });
     setCurrentPage(1);
   }, [onSelectCategory, onSearchChange]);
 
-  const handleToggleMyTasks = useCallback(() => {
-    setOnlyMyTasks((prev) => !prev);
+  const handleAssigneeChange = useCallback((value) => {
+    setAssigneeFilter(value);
     setCurrentPage(1);
   }, []);
 
@@ -154,20 +183,13 @@ export default function Dashboard({
       result = result.filter((t) => t.category === selectedCategory);
     }
 
-    // My Tasks (Assigned to Me) filter
-    if (onlyMyTasks) {
-      const normalizedUser = (currentUserName || '').trim().toLowerCase();
-      const isPrimaryUser =
-        normalizedUser === CURRENT_USER_NAME.toLowerCase() ||
-        (normalizedUser !== '' && CURRENT_USER_NAME.toLowerCase().startsWith(normalizedUser));
-
-      result = result.filter((t) => {
-        if (!Array.isArray(t.assignees) || t.assignees.length === 0) return false;
-        return t.assignees.some((assignee) => {
-          const val = String(assignee || '').trim().toLowerCase();
-          return val === normalizedUser || (isPrimaryUser && val === 'you');
-        });
-      });
+    // Assignee filter ('unassigned' or specific person's name)
+    if (assigneeFilter === 'unassigned') {
+      result = result.filter((t) => !Array.isArray(t.assignees) || t.assignees.length === 0);
+    } else if (assigneeFilter !== 'all') {
+      result = result.filter(
+        (t) => Array.isArray(t.assignees) && t.assignees.includes(assigneeFilter)
+      );
     }
 
     // Sorting
@@ -230,8 +252,7 @@ export default function Dashboard({
     statusFilter,
     priorityFilter,
     selectedCategory,
-    onlyMyTasks,
-    currentUserName,
+    assigneeFilter,
     sortBy,
     viewMode,
     tableSort,
@@ -439,8 +460,9 @@ export default function Dashboard({
         onPriorityChange={setPriorityFilter}
         categoryFilter={selectedCategory}
         onCategoryChange={onSelectCategory}
-        onlyMyTasks={onlyMyTasks}
-        onToggleMyTasks={handleToggleMyTasks}
+        assigneeFilter={assigneeFilter}
+        onAssigneeChange={handleAssigneeChange}
+        assigneeOptions={assigneeOptions}
         sortBy={sortBy}
         onSortChange={setSortBy}
         viewMode={viewMode}
