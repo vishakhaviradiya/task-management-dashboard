@@ -162,10 +162,11 @@ export default function App() {
     [setNotifications]
   );
 
-  // Tasks Management custom hook
+  // Tasks Management custom hook (synced with Supabase public.tasks)
   const {
     tasks,
     deletedTasks,
+    isLoading: isTasksLoading,
     activityLogs,
     addTask,
     updateTask,
@@ -188,7 +189,7 @@ export default function App() {
     updateComment,
     unassignTasksFromMember,
     recordActivity,
-  } = useTasks(showNotification, activeUserName);
+  } = useTasks(showNotification, activeUserName, authSession?.user?.id);
 
   const handleAddTeamMember = useCallback((member) => {
     if (teamMembers.some((item) => item.name.toLowerCase() === member.name.toLowerCase())) {
@@ -414,6 +415,11 @@ const [priorityFilter, setPriorityFilter] = useState('all');
 
         {/* Scrollable Page Body */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
+          {isTasksLoading ? (
+            <div className="flex min-h-[50vh] items-center justify-center text-sm font-semibold text-stone-500 dark:text-stone-400">
+              Loading tasks from Supabase…
+            </div>
+          ) : (
           <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/login" element={<Navigate to="/dashboard" replace />} />
@@ -550,6 +556,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
             />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          )}
         </main>
       </div>
 

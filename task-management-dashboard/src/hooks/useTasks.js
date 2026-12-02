@@ -1,47 +1,60 @@
-import { useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import useLocalStorage from './useLocalStorage';
 import { supabase } from '../utils/supabaseClient';
-import { CURRENT_USER_NAME, INITIAL_TASKS, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
+import { CURRENT_USER_NAME, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
+
+const DB_TASK_COLUMNS = [
+  'id',
+  'user_id',
+  'title',
+  'description',
+  'category',
+  'priority',
+  'status',
+  'dueDate',
+  'createdAt',
+  'updatedAt',
+  'deleted_at',
+  'assignees',
+  'tags',
+  'subtasks',
+  'comments',
+];
+
+const normalizeTaskFromDb = (row) => ({
+  ...row,
+  assignees: Array.isArray(row?.assignees) ? row.assignees : [],
+  tags: Array.isArray(row?.tags) ? row.tags : [],
+  subtasks: Array.isArray(row?.subtasks) ? row.subtasks : [],
+  comments: Array.isArray(row?.comments) ? row.comments : [],
+  deletedAt: row?.deleted_at || row?.deletedAt || null,
+});
+
+const toDbPayload = (data) => {
+  const payload = {};
+  DB_TASK_COLUMNS.forEach((col) => {
+    if (data[col] !== undefined) {
+      payload[col] = data[col];
+    }
+  });
+  return payload;
+};
 
 /**
- * Custom hook for Task Management operations.
- * Encapsulates CRUD state operations, ensuring all state transitions
- * are immutable, predictable, and persisted automatically.
- * 
- * Demonstrates:
- * - Custom hook composition with useLocalStorage
- * - useCallback for memoized action handlers passed down to child components
- * - Immutable array manipulation (spread, filter, map)
+ * Custom hook for Task Management operations backed by Supabase `public.tasks`.
  */
-
-export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
+export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId = null) {
   const actorName = currentUserName || CURRENT_USER_NAME;
-  const [tasks, setTasks] = useLocalStorage('mini_trello_tasks', INITIAL_TASKS);
-  const [deletedTasks, setDeletedTasks] = useLocalStorage('mini_trello_deleted_tasks', []);
-  const [activityLogs, setActivityLogs] = useLocalStorage('mini_trello_activity_logs', [
-    {
-      id: 'log-init-1',
-      type: 'create',
-      taskTitle: 'Design Dashboard UI Mockup',
-      message: 'created this task',
-      time: new Date(Date.now() - 3600000).toISOString(),
-      user: actorName,
-    },
-    {
-      id: 'log-init-2',
-      type: 'status',
-      taskTitle: 'Build Login & Auth System',
-      message: 'moved to In Progress',
-      time: new Date(Date.now() - 1800000).toISOString(),
-      user: actorName,
-    },
-  ]);
+  const [tasks, setTasks] = useState([]);
+  const [deletedTasks, setDeletedTasks] = useState([]);
+  const [isLoading, setIsLoading] = useState(Boolean(userId));
+  const [activityLogs, setActivityLogs] = useLocalStorage('mini_trello_activity_logs', []);
 
   // Helper function to append activity log
   const logActivity = useCallback((type, taskTitle, message) => {
     const newLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      type, // 'create', 'update', 'status', 'delete'
+      type,
       taskTitle: taskTitle || 'Task',
       message,
       time: new Date().toISOString(),
@@ -50,56 +63,86 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     setActivityLogs((prev) => [newLog, ...(prev || [])]);
   }, [setActivityLogs, actorName]);
 
-  // Automatically migrate any legacy timestamp/random IDs (e.g. task-1795002160225-oe8f) to clean sequential IDs
+  // Clear legacy localStorage task keys once so tasks come strictly from Supabase
   useEffect(() => {
-    if (!tasks || !Array.isArray(tasks)) return;
-
-    let needsUpdate = false;
-    let nextAvailable = 1;
-
-    // Collect all valid simple sequential numbers already in use
-    const usedNumbers = new Set();
-    tasks.forEach((t) => {
-      const match = String(t?.id || '').match(/^task-(\d+)$/i);
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (num < 1000000) {
-          usedNumbers.add(num);
-        }
-      }
-    });
-
-    const updatedTasks = tasks.map((t) => {
-      const idStr = String(t?.id || '');
-      // If ID has 10+ digits timestamp or random hash suffix
-      const isLegacyId = /\d{10,}/.test(idStr) || !/^task-\d+$/i.test(idStr);
-
-      if (isLegacyId) {
-        needsUpdate = true;
-        while (usedNumbers.has(nextAvailable)) {
-          nextAvailable++;
-        }
-        usedNumbers.add(nextAvailable);
-        return { ...t, id: `task-${nextAvailable}` };
-      }
-      return t;
-    });
-
-    if (needsUpdate) {
-      setTasks(updatedTasks);
+    try {
+      window.localStorage.removeItem('mini_trello_tasks');
+      window.localStorage.removeItem('mini_trello_deleted_tasks');
+    } catch {
+      // ignore storage cleanup errors
     }
-  }, [tasks, setTasks]);
+  }, []);
 
-  // Add Task handler memoized with useCallback
+  // Load tasks & Recycle Bin from Supabase whenever the authenticated user changes
+  const fetchTasksFromDb = useCallback(async () => {
+    if (!userId) {
+      setTasks([]);
+      setDeletedTasks([]);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('tasks')
+        .select('*')
+        .eq('user_id', userId)
+        .order('createdAt', { ascending: false });
+
+      if (error) {
+        console.error('Supabase fetch tasks error:', error.message);
+        if (onNotify) {
+          onNotify('error', 'Failed to Load Tasks', error.message);
+        }
+        return;
+      }
+
+      const normalized = (data || []).map(normalizeTaskFromDb);
+      setTasks(normalized.filter((t) => !t.deleted_at));
+      setDeletedTasks(normalized.filter((t) => Boolean(t.deleted_at)));
+    } catch (err) {
+      console.error('Unexpected error fetching tasks:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [userId, onNotify]);
+
+  useEffect(() => {
+    fetchTasksFromDb();
+  }, [fetchTasksFromDb]);
+
+  // Shared helper to persist task updates to Supabase
+  const persistTaskUpdate = useCallback(async (id, updates, errorTitle = 'Sync Failed') => {
+    if (!userId) return true;
+    const payload = toDbPayload(updates);
+    if (Object.keys(payload).length === 0) return true;
+
+    const { error } = await supabase
+      .from('tasks')
+      .update(payload)
+      .eq('id', id)
+      .eq('user_id', userId);
+
+    if (error) {
+      console.error('Supabase update error:', error.message);
+      if (onNotify) {
+        onNotify('error', errorTitle, error.message);
+      }
+      fetchTasksFromDb();
+      return false;
+    }
+    return true;
+  }, [userId, onNotify, fetchTasksFromDb]);
+
+  // Add Task handler
   const addTask = useCallback((newTaskData) => {
-    // Generate clean sequential ID: task-1, task-2, task-3...
     const currentList = [...(tasks || []), ...(deletedTasks || [])];
     let maxNum = 0;
     currentList.forEach((t) => {
       const match = String(t?.id || '').match(/^task-(\d+)$/i) || String(t?.id || '').match(/(\d+)/);
       if (match) {
         const num = parseInt(match[1], 10);
-        // Exclude large timestamps (> 1000000)
         if (!isNaN(num) && num < 1000000 && num > maxNum) {
           maxNum = num;
         }
@@ -110,18 +153,41 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     const newTask = {
       ...newTaskData,
       id: newId,
+      user_id: userId,
       createdAt: new Date().toISOString().split('T')[0],
       assignees: newTaskData.assignees || ['You'],
       tags: newTaskData.tags || ['Project'],
+      subtasks: Array.isArray(newTaskData.subtasks) ? newTaskData.subtasks : [],
+      comments: Array.isArray(newTaskData.comments) ? newTaskData.comments : [],
+      deleted_at: null,
     };
 
     setTasks((prevTasks) => [newTask, ...(prevTasks || [])]);
-    supabase
-  .from('tasks')
-  .insert([newTask])
-  .then(({ error }) => {
-    if (error) console.error('Supabase error:', error.message);
-  });
+
+    if (userId) {
+      const insertRow = async (taskToInsert, allowRetry = true) => {
+        const { error } = await supabase.from('tasks').insert([toDbPayload(taskToInsert)]);
+        if (error) {
+          // Handle primary key collision across users by generating a unique short numeric task ID
+          if (error.code === '23505' && allowRetry) {
+            const fallbackId = `task-${Date.now().toString().slice(-6)}`;
+            const retriedTask = { ...taskToInsert, id: fallbackId };
+            setTasks((prev) =>
+              (prev || []).map((t) => (t.id === taskToInsert.id ? retriedTask : t))
+            );
+            await insertRow(retriedTask, false);
+            return;
+          }
+          console.error('Supabase insert error:', error.message);
+          if (onNotify) {
+            onNotify('error', 'Failed to Save Task', error.message);
+          }
+          setTasks((prev) => (prev || []).filter((t) => t.id !== taskToInsert.id));
+        }
+      };
+      insertRow(newTask);
+    }
+
     logActivity('create', newTask.title, 'created this task');
     if (Array.isArray(newTask.assignees) && newTask.assignees.length > 0) {
       logActivity('assign', newTask.title, `assigned to ${newTask.assignees.join(', ')}`);
@@ -130,9 +196,9 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       onNotify('success', 'Task Created', `"${newTask.title}" has been successfully added.`);
     }
     return newTask;
-  }, [tasks, deletedTasks, setTasks, onNotify, logActivity]);
+  }, [tasks, deletedTasks, userId, onNotify, logActivity]);
 
-  // Update Task handler memoized with useCallback
+  // Update Task handler
   const updateTask = useCallback((id, updatedData) => {
     const target = (tasks || []).find((task) => task.id === id || String(task.id) === String(id));
     if (!target) return;
@@ -149,17 +215,23 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       }
       return Object.is(previous, next);
     };
+
     const changedKeys = Object.keys(updatedData).filter(
       (key) => !sameValue(target[key], updatedData[key], key)
     );
     if (changedKeys.length === 0) return;
 
     const updatedTitle = updatedData.title || target.title;
+    const updatedAt = new Date().toISOString();
+    const nextPatch = { ...updatedData, updatedAt };
+
     setTasks((prevTasks) =>
       (prevTasks || []).map((task) =>
-        task.id === id || String(task.id) === String(id) ? { ...task, ...updatedData, updatedAt: new Date().toISOString() } : task
+        task.id === id || String(task.id) === String(id) ? { ...task, ...nextPatch } : task
       )
     );
+
+    persistTaskUpdate(target.id, nextPatch, 'Failed to Update Task');
 
     if (changedKeys.includes('status')) {
       const oldStatus = TASK_STATUSES.find((status) => status.id === target.status)?.label || target.status;
@@ -197,9 +269,9 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     if (onNotify) {
       onNotify('info', 'Task Updated', `"${updatedTitle}" details have been saved.`);
     }
-  }, [tasks, setTasks, onNotify, logActivity]);
+  }, [tasks, persistTaskUpdate, onNotify, logActivity]);
 
-  // Delete Task handler memoized with useCallback
+  // Soft Delete Task handler (moves to Recycle Bin in Supabase via deleted_at)
   const deleteTask = useCallback((id) => {
     const target = (tasks || []).find((task) => task.id === id);
     if (!target) return;
@@ -207,17 +279,19 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     const deletedAt = new Date().toISOString();
     setTasks((prevTasks) => (prevTasks || []).filter((task) => task.id !== id));
     setDeletedTasks((prevTasks) => [
-      { ...target, deletedAt },
+      { ...target, deletedAt, deleted_at: deletedAt },
       ...(prevTasks || []).filter((task) => task.id !== id),
     ]);
+
+    persistTaskUpdate(id, { deleted_at: deletedAt }, 'Failed to Move Task to Recycle Bin');
 
     if (onNotify) {
       onNotify('info', 'Task moved to Recycle Bin', `"${target.title}" can be restored from the Recycle Bin.`);
     }
     logActivity('delete', target.title, 'moved to Recycle Bin');
-  }, [tasks, setTasks, setDeletedTasks, onNotify, logActivity]);
+  }, [tasks, persistTaskUpdate, onNotify, logActivity]);
 
-  // Bulk Delete multiple tasks at once
+  // Bulk Soft Delete multiple tasks at once
   const deleteMultipleTasks = useCallback((ids) => {
     if (!Array.isArray(ids) || ids.length === 0) return;
     const tasksToDelete = (tasks || []).filter((task) => ids.includes(task.id));
@@ -226,9 +300,24 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     const deletedAt = new Date().toISOString();
     setTasks((prevTasks) => (prevTasks || []).filter((task) => !ids.includes(task.id)));
     setDeletedTasks((prevTasks) => [
-      ...tasksToDelete.map((task) => ({ ...task, deletedAt })),
+      ...tasksToDelete.map((task) => ({ ...task, deletedAt, deleted_at: deletedAt })),
       ...(prevTasks || []).filter((task) => !ids.includes(task.id)),
     ]);
+
+    if (userId) {
+      supabase
+        .from('tasks')
+        .update({ deleted_at: deletedAt })
+        .in('id', ids)
+        .eq('user_id', userId)
+        .then(({ error }) => {
+          if (error) {
+            console.error('Supabase bulk soft-delete error:', error.message);
+            if (onNotify) onNotify('error', 'Failed to Delete Tasks', error.message);
+            fetchTasksFromDb();
+          }
+        });
+    }
 
     if (onNotify) {
       onNotify(
@@ -238,8 +327,9 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       );
     }
     logActivity('delete', `${tasksToDelete.length} tasks`, 'moved to Recycle Bin');
-  }, [tasks, setTasks, setDeletedTasks, onNotify, logActivity]);
+  }, [tasks, userId, onNotify, logActivity, fetchTasksFromDb]);
 
+  // Restore Task from Recycle Bin
   const restoreTask = useCallback((id) => {
     const target = (deletedTasks || []).find((task) => task.id === id);
     if (!target) return;
@@ -251,40 +341,74 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       return;
     }
 
-    const restoredTask = { ...target };
+    const restoredTask = { ...target, deleted_at: null };
     delete restoredTask.deletedAt;
     setTasks((prevTasks) => [restoredTask, ...(prevTasks || [])]);
     setDeletedTasks((prevTasks) => (prevTasks || []).filter((task) => task.id !== id));
+
+    persistTaskUpdate(id, { deleted_at: null }, 'Failed to Restore Task');
 
     if (onNotify) {
       onNotify('success', 'Task Restored', `"${target.title}" was restored to the dashboard.`);
     }
     logActivity('restore', target.title, 'restored from Recycle Bin');
-  }, [deletedTasks, tasks, setTasks, setDeletedTasks, onNotify, logActivity]);
+  }, [deletedTasks, tasks, persistTaskUpdate, onNotify, logActivity]);
 
-  // Permanently delete a single task from Recycle Bin
+  // Permanently delete a single task from Supabase
   const permanentlyDeleteTask = useCallback((id) => {
     const target = (deletedTasks || []).find((task) => task.id === id);
     if (!target) return;
 
     setDeletedTasks((prevTasks) => (prevTasks || []).filter((task) => task.id !== id));
+
+    if (userId) {
+      supabase
+        .from('tasks')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', userId)
+        .then(({ error }) => {
+          if (error) {
+            console.error('Supabase permanent delete error:', error.message);
+            if (onNotify) onNotify('error', 'Failed to Delete Permanently', error.message);
+            fetchTasksFromDb();
+          }
+        });
+    }
+
     if (onNotify) {
       onNotify('info', 'Task Permanently Deleted', `"${target.title}" was permanently removed.`);
     }
     logActivity('delete', target.title, 'permanently deleted from Recycle Bin');
-  }, [deletedTasks, setDeletedTasks, onNotify, logActivity]);
+  }, [deletedTasks, userId, onNotify, logActivity, fetchTasksFromDb]);
 
-  // Empty all tasks in Recycle Bin permanently
+  // Empty all tasks in Recycle Bin permanently in Supabase
   const emptyRecycleBin = useCallback(() => {
     const count = (deletedTasks || []).length;
     if (count === 0) return;
 
     setDeletedTasks([]);
+
+    if (userId) {
+      supabase
+        .from('tasks')
+        .delete()
+        .eq('user_id', userId)
+        .not('deleted_at', 'is', null)
+        .then(({ error }) => {
+          if (error) {
+            console.error('Supabase empty recycle bin error:', error.message);
+            if (onNotify) onNotify('error', 'Failed to Empty Recycle Bin', error.message);
+            fetchTasksFromDb();
+          }
+        });
+    }
+
     if (onNotify) {
       onNotify('info', 'Recycle Bin Emptied', `All ${count} tasks were permanently deleted.`);
     }
     logActivity('delete', `${count} tasks`, 'permanently deleted (Recycle Bin emptied)');
-  }, [deletedTasks, setDeletedTasks, onNotify, logActivity]);
+  }, [deletedTasks, userId, onNotify, logActivity, fetchTasksFromDb]);
 
   // Move Status handler (for Drag & Drop and quick transitions)
   const moveTaskStatus = useCallback((id, newStatus) => {
@@ -292,11 +416,14 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     if (!target || target.status === newStatus) return;
 
     const movedTaskTitle = target.title;
-    setTasks((prevTasks) => {
-      return (prevTasks || []).map((task) =>
-        task.id === id ? { ...task, status: newStatus } : task
-      );
-    });
+    const updatedAt = new Date().toISOString();
+    setTasks((prevTasks) =>
+      (prevTasks || []).map((task) =>
+        task.id === id ? { ...task, status: newStatus, updatedAt } : task
+      )
+    );
+
+    persistTaskUpdate(id, { status: newStatus, updatedAt }, 'Failed to Move Task');
 
     if (onNotify) {
       const statusLabels = { todo: 'To - Do', in_progress: 'In Progress', done: 'Done' };
@@ -307,7 +434,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       );
     }
     logActivity('status', movedTaskTitle, `moved to ${newStatus === 'in_progress' ? 'In Progress' : newStatus === 'done' ? 'Done' : 'To Do'}`);
-  }, [tasks, setTasks, onNotify, logActivity]);
+  }, [tasks, persistTaskUpdate, onNotify, logActivity]);
 
   // Bulk Move Status for multiple tasks at once
   const moveMultipleTasksStatus = useCallback((ids, newStatus) => {
@@ -320,12 +447,28 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     const taskIdsToMove = new Set(tasksToMove.map((task) => task.id));
     const count = tasksToMove.length;
     const statusLabels = { todo: 'To - Do', in_progress: 'In Progress', done: 'Done' };
+    const updatedAt = new Date().toISOString();
 
     setTasks((prevTasks) =>
       (prevTasks || []).map((task) =>
-        taskIdsToMove.has(task.id) ? { ...task, status: newStatus } : task
+        taskIdsToMove.has(task.id) ? { ...task, status: newStatus, updatedAt } : task
       )
     );
+
+    if (userId) {
+      supabase
+        .from('tasks')
+        .update({ status: newStatus, updatedAt })
+        .in('id', Array.from(taskIdsToMove))
+        .eq('user_id', userId)
+        .then(({ error }) => {
+          if (error) {
+            console.error('Supabase bulk status update error:', error.message);
+            if (onNotify) onNotify('error', 'Failed to Move Tasks', error.message);
+            fetchTasksFromDb();
+          }
+        });
+    }
 
     if (onNotify) {
       onNotify(
@@ -335,7 +478,22 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       );
     }
     logActivity('status', `${count} tasks`, `bulk moved to ${statusLabels[newStatus] || newStatus}`);
-  }, [tasks, setTasks, onNotify, logActivity]);
+  }, [tasks, userId, onNotify, logActivity, fetchTasksFromDb]);
+
+  // Helper for updating subtasks JSONB column cleanly
+  const updateTaskSubtasks = useCallback((taskId, transformSubtasks) => {
+    const target = (tasks || []).find((task) => task.id === taskId);
+    if (!target) return null;
+    const nextSubtasks = transformSubtasks(target.subtasks || [], target);
+    const updatedAt = new Date().toISOString();
+    setTasks((prevTasks) =>
+      (prevTasks || []).map((task) =>
+        task.id === taskId ? { ...task, subtasks: nextSubtasks, updatedAt } : task
+      )
+    );
+    persistTaskUpdate(taskId, { subtasks: nextSubtasks, updatedAt }, 'Failed to Update Subtasks');
+    return target;
+  }, [tasks, persistTaskUpdate]);
 
   // Subtasks & Checklist handlers
   const addSubtask = useCallback((taskId, subtaskData, assignee = '') => {
@@ -352,47 +510,36 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       title: title.trim(),
       description: isObject ? (subtaskData.description || '').trim() : '',
       assignee: isObject ? (subtaskData.assignee || '') : (assignee || ''),
-      status: status,
+      status,
       priority: isObject ? (subtaskData.priority || 'medium') : 'medium',
       category: isObject ? (subtaskData.category || target.category || 'development') : (target.category || 'development'),
       completed: status === 'done',
       comments: [],
     };
 
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) =>
-        task.id === taskId
-          ? { ...task, subtasks: [...(task.subtasks || []), newSubtask] }
-          : task
-      )
-    );
+    updateTaskSubtasks(taskId, (subtasks) => [...subtasks, newSubtask]);
     logActivity('update', target.title, `added subtask "${newSubtask.title}"`);
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskSubtasks, logActivity]);
 
   const updateSubtask = useCallback((taskId, subtaskId, updates) => {
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
     if (!target || !subtask) return;
 
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => {
-        if (task.id !== taskId) return task;
-        const updatedSubtasks = (task.subtasks || []).map((st) => {
-          if (st.id !== subtaskId) return st;
-          const merged = { ...st, ...updates };
-          // Keep status and completed in sync
-          if (updates.status !== undefined) {
-            merged.completed = updates.status === 'done';
-          } else if (updates.completed !== undefined) {
-            merged.status = updates.completed ? 'done' : (st.status === 'done' ? 'todo' : st.status || 'todo');
-          }
-          return merged;
-        });
-        return { ...task, subtasks: updatedSubtasks };
+    updateTaskSubtasks(taskId, (subtasks) =>
+      subtasks.map((st) => {
+        if (st.id !== subtaskId) return st;
+        const merged = { ...st, ...updates };
+        if (updates.status !== undefined) {
+          merged.completed = updates.status === 'done';
+        } else if (updates.completed !== undefined) {
+          merged.status = updates.completed ? 'done' : (st.status === 'done' ? 'todo' : st.status || 'todo');
+        }
+        return merged;
       })
     );
     logActivity('update', target.title, `updated subtask "${subtask.title}"`);
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskSubtasks, logActivity]);
 
   const toggleSubtask = useCallback((taskId, subtaskId) => {
     const target = (tasks || []).find((task) => task.id === taskId);
@@ -401,37 +548,26 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     const nextCompleted = !subtask.completed;
     const nextStatus = nextCompleted ? 'done' : 'todo';
 
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => {
-        if (task.id !== taskId) return task;
-        const updatedSubtasks = (task.subtasks || []).map((st) =>
-          st.id === subtaskId ? { ...st, completed: nextCompleted, status: nextStatus } : st
-        );
-        return { ...task, subtasks: updatedSubtasks };
-      })
+    updateTaskSubtasks(taskId, (subtasks) =>
+      subtasks.map((st) =>
+        st.id === subtaskId ? { ...st, completed: nextCompleted, status: nextStatus } : st
+      )
     );
     logActivity(
       'update',
       target.title,
       `${nextCompleted ? 'completed' : 'reopened'} subtask "${subtask.title}"`
     );
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskSubtasks, logActivity]);
 
   const deleteSubtask = useCallback((taskId, subtaskId) => {
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
     if (!target || !subtask) return;
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => {
-        if (task.id !== taskId) return task;
-        return {
-          ...task,
-          subtasks: (task.subtasks || []).filter((st) => st.id !== subtaskId),
-        };
-      })
-    );
+
+    updateTaskSubtasks(taskId, (subtasks) => subtasks.filter((st) => st.id !== subtaskId));
     logActivity('update', target.title, `removed subtask "${subtask.title}"`);
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskSubtasks, logActivity]);
 
   const addSubtaskComment = useCallback((taskId, subtaskId, text, author = actorName) => {
     if (!text || !text.trim()) return;
@@ -444,60 +580,63 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       text: text.trim(),
       createdAt: new Date().toISOString(),
     };
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => {
-        if (task.id !== taskId) return task;
-        const updatedSubtasks = (task.subtasks || []).map((st) =>
-          st.id === subtaskId
-            ? { ...st, comments: [...(st.comments || []), newComment] }
-            : st
-        );
-        return { ...task, subtasks: updatedSubtasks };
-      })
+    updateTaskSubtasks(taskId, (subtasks) =>
+      subtasks.map((st) =>
+        st.id === subtaskId ? { ...st, comments: [...(st.comments || []), newComment] } : st
+      )
     );
     logActivity('comment', target.title, `commented on subtask "${subtask.title}"`);
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, actorName, updateTaskSubtasks, logActivity]);
 
   const deleteSubtaskComment = useCallback((taskId, subtaskId, commentId) => {
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
     if (!target || !subtask) return;
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => {
-        if (task.id !== taskId) return task;
-        const updatedSubtasks = (task.subtasks || []).map((st) =>
-          st.id === subtaskId
-            ? { ...st, comments: (st.comments || []).filter((c) => c.id !== commentId) }
-            : st
-        );
-        return { ...task, subtasks: updatedSubtasks };
-      })
+
+    updateTaskSubtasks(taskId, (subtasks) =>
+      subtasks.map((st) =>
+        st.id === subtaskId
+          ? { ...st, comments: (st.comments || []).filter((c) => c.id !== commentId) }
+          : st
+      )
     );
     logActivity('comment', target.title, `deleted comment from subtask "${subtask.title}"`);
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskSubtasks, logActivity]);
 
   const updateSubtaskComment = useCallback((taskId, subtaskId, commentId, text) => {
     if (!text || !text.trim()) return;
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
     if (!target || !subtask) return;
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => {
-        if (task.id !== taskId) return task;
-        const updatedSubtasks = (task.subtasks || []).map((st) => {
-          if (st.id !== subtaskId) return st;
-          const updatedComments = (st.comments || []).map((comm) =>
-            comm.id === commentId
-              ? { ...comm, text: text.trim(), updatedAt: new Date().toISOString() }
-              : comm
-          );
-          return { ...st, comments: updatedComments };
-        });
-        return { ...task, subtasks: updatedSubtasks };
+
+    updateTaskSubtasks(taskId, (subtasks) =>
+      subtasks.map((st) => {
+        if (st.id !== subtaskId) return st;
+        const updatedComments = (st.comments || []).map((comm) =>
+          comm.id === commentId
+            ? { ...comm, text: text.trim(), updatedAt: new Date().toISOString() }
+            : comm
+        );
+        return { ...st, comments: updatedComments };
       })
     );
     logActivity('comment', target.title, `updated comment on subtask "${subtask.title}"`);
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskSubtasks, logActivity]);
+
+  // Helper for updating comments JSONB column cleanly
+  const updateTaskComments = useCallback((taskId, transformComments) => {
+    const target = (tasks || []).find((task) => task.id === taskId);
+    if (!target) return null;
+    const nextComments = transformComments(target.comments || []);
+    const updatedAt = new Date().toISOString();
+    setTasks((prevTasks) =>
+      (prevTasks || []).map((task) =>
+        task.id === taskId ? { ...task, comments: nextComments, updatedAt } : task
+      )
+    );
+    persistTaskUpdate(taskId, { comments: nextComments, updatedAt }, 'Failed to Update Comments');
+    return target;
+  }, [tasks, persistTaskUpdate]);
 
   // Comments handlers
   const addComment = useCallback((taskId, text, author = actorName) => {
@@ -510,31 +649,17 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
       text: text.trim(),
       createdAt: new Date().toISOString(),
     };
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) =>
-        task.id === taskId
-          ? { ...task, comments: [newComment, ...(task.comments || [])] }
-          : task
-      )
-    );
+    updateTaskComments(taskId, (comments) => [newComment, ...comments]);
     logActivity('update', target.title, 'added a comment');
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, actorName, updateTaskComments, logActivity]);
 
   const deleteComment = useCallback((taskId, commentId) => {
     const target = (tasks || []).find((task) => task.id === taskId);
     const comment = target?.comments?.find((item) => item.id === commentId);
     if (!target || !comment) return;
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => {
-        if (task.id !== taskId) return task;
-        return {
-          ...task,
-          comments: (task.comments || []).filter((c) => c.id !== commentId),
-        };
-      })
-    );
+    updateTaskComments(taskId, (comments) => comments.filter((c) => c.id !== commentId));
     logActivity('update', target.title, 'deleted a comment');
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskComments, logActivity]);
 
   const updateComment = useCallback((taskId, commentId, text) => {
     const updatedText = text.trim();
@@ -543,50 +668,52 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME) {
     const comment = target?.comments?.find((item) => item.id === commentId);
     if (!target || !comment || comment.text === updatedText) return;
 
-    setTasks((prevTasks) =>
-      (prevTasks || []).map((task) =>
-        task.id === taskId
-          ? {
-              ...task,
-              comments: (task.comments || []).map((comment) =>
-                comment.id === commentId
-                  ? { ...comment, text: updatedText, updatedAt: new Date().toISOString() }
-                  : comment
-              ),
-            }
-          : task
+    updateTaskComments(taskId, (comments) =>
+      comments.map((c) =>
+        c.id === commentId
+          ? { ...c, text: updatedText, updatedAt: new Date().toISOString() }
+          : c
       )
     );
     logActivity('update', target.title, 'edited a comment');
-  }, [tasks, setTasks, logActivity]);
+  }, [tasks, updateTaskComments, logActivity]);
 
   const unassignTasksFromMember = useCallback((memberName) => {
-    const assignedCount = tasks.filter(
+    const affectedTasks = (tasks || []).filter(
       (task) => Array.isArray(task.assignees) && task.assignees.includes(memberName)
-    ).length;
-    if (!assignedCount) return 0;
+    );
+    if (!affectedTasks.length) return 0;
 
+    const updatedAt = new Date().toISOString();
     setTasks((prevTasks) =>
       (prevTasks || []).map((task) => (
         Array.isArray(task.assignees) && task.assignees.includes(memberName)
           ? {
               ...task,
               assignees: task.assignees.filter((assignee) => assignee !== memberName),
+              updatedAt,
             }
           : task
       ))
     );
+
+    affectedTasks.forEach((task) => {
+      const nextAssignees = task.assignees.filter((assignee) => assignee !== memberName);
+      persistTaskUpdate(task.id, { assignees: nextAssignees, updatedAt });
+    });
+
     logActivity(
       'assign',
       memberName,
-      `unassigned from ${assignedCount} task${assignedCount === 1 ? '' : 's'}`
+      `unassigned from ${affectedTasks.length} task${affectedTasks.length === 1 ? '' : 's'}`
     );
-    return assignedCount;
-  }, [tasks, setTasks, logActivity]);
+    return affectedTasks.length;
+  }, [tasks, persistTaskUpdate, logActivity]);
 
   return {
     tasks,
     deletedTasks,
+    isLoading,
     activityLogs,
     addTask,
     updateTask,
