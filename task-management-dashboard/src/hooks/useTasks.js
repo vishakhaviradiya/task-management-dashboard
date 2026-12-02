@@ -73,7 +73,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     }
   }, []);
 
-  // Load tasks & Recycle Bin from Supabase whenever the authenticated user changes
+  // Load all shared team tasks & Recycle Bin from Supabase when authenticated
   const fetchTasksFromDb = useCallback(async () => {
     if (!userId) {
       setTasks([]);
@@ -87,7 +87,6 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       const { data, error } = await supabase
         .from('tasks')
         .select('*')
-        .eq('user_id', userId)
         .order('createdAt', { ascending: false });
 
       if (error) {
@@ -121,8 +120,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     const { error } = await supabase
       .from('tasks')
       .update(payload)
-      .eq('id', id)
-      .eq('user_id', userId);
+      .eq('id', id);
 
     if (error) {
       console.error('Supabase update error:', error.message);
@@ -309,7 +307,6 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         .from('tasks')
         .update({ deleted_at: deletedAt })
         .in('id', ids)
-        .eq('user_id', userId)
         .then(({ error }) => {
           if (error) {
             console.error('Supabase bulk soft-delete error:', error.message);
@@ -366,7 +363,6 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         .from('tasks')
         .delete()
         .eq('id', id)
-        .eq('user_id', userId)
         .then(({ error }) => {
           if (error) {
             console.error('Supabase permanent delete error:', error.message);
@@ -393,7 +389,6 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       supabase
         .from('tasks')
         .delete()
-        .eq('user_id', userId)
         .not('deleted_at', 'is', null)
         .then(({ error }) => {
           if (error) {
@@ -460,7 +455,6 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         .from('tasks')
         .update({ status: newStatus, updatedAt })
         .in('id', Array.from(taskIdsToMove))
-        .eq('user_id', userId)
         .then(({ error }) => {
           if (error) {
             console.error('Supabase bulk status update error:', error.message);
