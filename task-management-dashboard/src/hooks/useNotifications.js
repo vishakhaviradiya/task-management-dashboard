@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { supabase } from '../utils/supabaseClient';
 
 const normalizeNotificationFromDb = (row) => ({
@@ -16,6 +16,8 @@ const normalizeNotificationFromDb = (row) => ({
 export function useNotifications(userId = null) {
   const [notifications, setNotifications] = useState([]);
   const [toast, setToast] = useState(null);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const knownNotificationIds = useRef(new Set());
 
   // Clear legacy localStorage notifications key on startup
   useEffect(() => {
@@ -38,8 +40,12 @@ export function useNotifications(userId = null) {
   const fetchNotifications = useCallback(async () => {
     if (!userId) {
       setNotifications([]);
+      knownNotificationIds.current = new Set();
+      setIsLoaded(true);
       return;
     }
+
+    setIsLoaded(false);
 
     try {
       const { data, error } = await supabase
@@ -51,12 +57,17 @@ export function useNotifications(userId = null) {
 
       if (error) {
         console.warn('Supabase fetch notifications skipped:', error.message);
+        setIsLoaded(true);
         return;
       }
 
-      setNotifications((data || []).map(normalizeNotificationFromDb));
+      const normalized = (data || []).map(normalizeNotificationFromDb);
+      knownNotificationIds.current = new Set(normalized.map((item) => item.id));
+      setNotifications(normalized);
+      setIsLoaded(true);
     } catch (err) {
       console.warn('Unexpected error loading notifications:', err);
+      setIsLoaded(true);
     }
   }, [userId]);
 
@@ -65,17 +76,19 @@ export function useNotifications(userId = null) {
   }, [fetchNotifications]);
 
   const showNotification = useCallback(
-    (type, title, message) => {
+    (type, title, message, idOverride = null) => {
+      if (idOverride && knownNotificationIds.current.has(idOverride)) return;
       setToast({ type, title, message });
 
       const newItem = {
-        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: idOverride || `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         type,
         title,
         message,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         read: false,
       };
+      knownNotificationIds.current.add(newItem.id);
       setNotifications((prev) => [newItem, ...(prev || [])]);
 
       if (userId) {
@@ -156,6 +169,7 @@ export function useNotifications(userId = null) {
 
   return {
     notifications,
+    isLoaded,
     toast,
     dismissToast: () => setToast(null),
     showNotification,

@@ -23,6 +23,19 @@ import useNotifications from './hooks/useNotifications';
 import { getCurrentSession, subscribeToAuthChanges, signIn, signOut, updateUserPreference } from './utils/auth';
 import { CURRENT_USER_NAME } from './utils/taskHelpers';
 
+const getTaskReminder = (dueDate) => {
+  if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return null;
+  const [year, month, day] = dueDate.split('-').map(Number);
+  const due = new Date(year, month - 1, day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const daysUntilDue = Math.round((due.getTime() - today.getTime()) / 86400000);
+  if (daysUntilDue < 0) return { key: 'overdue', title: 'Task overdue', message: 'is overdue and still needs attention.' };
+  if (daysUntilDue === 0) return { key: 'today', title: 'Task due today', message: 'is due today.' };
+  if (daysUntilDue === 1) return { key: 'tomorrow', title: 'Task due tomorrow', message: 'is due tomorrow.' };
+  return null;
+};
+
 /**
  * Main App Component.
  * Orchestrates global state, theme management, routes, notifications, and modal overlays.
@@ -127,6 +140,7 @@ export default function App() {
   // Notifications & Floating Toast (synced with Supabase public.notifications)
   const {
     notifications,
+    isLoaded: areNotificationsLoaded,
     toast,
     dismissToast,
     showNotification,
@@ -163,6 +177,24 @@ export default function App() {
     unassignTasksFromMember,
     recordActivity,
   } = useTasks(showNotification, activeUserName, authSession?.user?.id);
+
+  useEffect(() => {
+    if (!authSession?.user?.id || isTasksLoading || !areNotificationsLoaded) return;
+
+    tasks.forEach((task) => {
+      if (task.status === 'done') return;
+      const reminder = getTaskReminder(task.dueDate);
+      if (!reminder) return;
+
+      const reminderId = `reminder-${authSession.user.id}-${task.id}-${task.dueDate}-${reminder.key}`;
+      showNotification(
+        reminder.key === 'overdue' ? 'error' : 'info',
+        reminder.title,
+        `“${task.title}” ${reminder.message}`,
+        reminderId
+      );
+    });
+  }, [authSession?.user?.id, tasks, isTasksLoading, areNotificationsLoaded, showNotification]);
 
   const {
     teamMembers,
