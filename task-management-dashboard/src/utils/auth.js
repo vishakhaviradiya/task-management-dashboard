@@ -115,10 +115,11 @@ export function subscribeToAuthChanges(callback) {
 }
 
 // 3. Sign In with Supabase and sync profile in database
-export async function signIn({ email, password }) {
+export async function signIn({ email, password, captchaToken }) {
   const { data, error } = await supabase.auth.signInWithPassword({
     email: email.trim(),
     password,
+    options: { captchaToken },
   });
 
   if (error) {
@@ -130,7 +131,7 @@ export async function signIn({ email, password }) {
 }
 
 // 4. Register (Sign Up) with Supabase and create profile in database
-export async function signUp({ email, password, name }) {
+export async function signUp({ email, password, name, captchaToken }) {
   const cleanEmail = email.trim();
   const cleanName = name?.trim() || cleanEmail.split('@')[0];
 
@@ -138,6 +139,7 @@ export async function signUp({ email, password, name }) {
     email: cleanEmail,
     password,
     options: {
+      captchaToken,
       data: {
         name: cleanName,
       },

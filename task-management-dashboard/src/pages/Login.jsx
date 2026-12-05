@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Sparkles } from 'lucide-react';
+import { Turnstile } from '@marsidev/react-turnstile';
 import { Link } from 'react-router-dom';
 import { signUp } from '../utils/auth';
 
 export default function Login({ onLogin, onSignUpSuccess }) {
+  const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
   const [isSignUp, setIsSignUp] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaWidgetKey, setCaptchaWidgetKey] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -17,12 +21,21 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     event.preventDefault();
     setError('');
     setSuccessMessage('');
+    if (!captchaToken) {
+      setError('Please complete the CAPTCHA before continuing.');
+      return;
+    }
     setIsSubmitting(true);
 
     try {
       if (isSignUp) {
         // 1. Create account in Supabase (profile row is created automatically)
-        const result = await signUp({ email: email.trim(), password, name: name.trim() });
+        const result = await signUp({
+          email: email.trim(),
+          password,
+          name: name.trim(),
+          captchaToken,
+        });
         if (result?.session) {
           if (onSignUpSuccess) {
             onSignUpSuccess(result.session);
@@ -36,12 +49,14 @@ export default function Login({ onLogin, onSignUpSuccess }) {
         }
       } else {
         // Standard Log In
-        await onLogin({ email: email.trim(), password });
+        await onLogin({ email: email.trim(), password, captchaToken });
       }
     } catch (authError) {
       setError(authError instanceof Error ? authError.message : 'Authentication failed. Please try again.');
     } finally {
       setIsSubmitting(false);
+      setCaptchaToken('');
+      setCaptchaWidgetKey((key) => key + 1);
     }
   };
 
@@ -49,6 +64,8 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     setIsSignUp((prev) => !prev);
     setError('');
     setSuccessMessage('');
+    setCaptchaToken('');
+    setCaptchaWidgetKey((key) => key + 1);
   };
 
   return (
@@ -154,6 +171,28 @@ export default function Login({ onLogin, onSignUpSuccess }) {
               </div>
             </div>
 
+            {turnstileSiteKey ? (
+              <div className="flex justify-center">
+                <Turnstile
+                  key={captchaWidgetKey}
+                  siteKey={turnstileSiteKey}
+                  onSuccess={setCaptchaToken}
+                  onExpire={() => setCaptchaToken('')}
+                  onError={() => {
+                    setCaptchaToken('');
+                    setError('CAPTCHA could not be loaded. Please try again.');
+                  }}
+                />
+              </div>
+            ) : (
+              <p
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+              >
+                CAPTCHA is not configured. Set VITE_TURNSTILE_SITE_KEY to enable sign in.
+              </p>
+            )}
+
             {/* Success banner */}
             {successMessage && (
               <p
@@ -177,7 +216,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
             {/* Submit button */}
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
               className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting
