@@ -24,10 +24,20 @@ export const TASK_CATEGORIES = [
 ];
 
 export const TEAM_ROLES = ['Admin', 'Developer', 'Designer', 'Tester'];
-export const CURRENT_USER_NAME = 'Vishakha Viradiya';
+export const CURRENT_USER_NAME = 'User';
 
-export const getAssigneeLabel = (name) =>
-  name === 'You' ? `You (${CURRENT_USER_NAME})` : name;
+export const getAssigneeLabel = (name, currentUserName = CURRENT_USER_NAME) => {
+  if (!name) return '';
+  const trimmed = String(name).trim();
+  const resolvedName = (currentUserName || '').trim() || CURRENT_USER_NAME;
+  if (
+    trimmed.toLowerCase() === 'you' ||
+    trimmed.toLowerCase() === resolvedName.toLowerCase()
+  ) {
+    return `You (${resolvedName})`;
+  }
+  return trimmed;
+};
 
 export const INITIAL_TASKS = [];
 

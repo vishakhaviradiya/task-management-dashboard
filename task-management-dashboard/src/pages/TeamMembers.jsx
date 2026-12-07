@@ -28,7 +28,9 @@ export default function TeamMembers({
   onUpdateTask,
   onInviteMember,
   onCancelInvite,
+  currentUserName = CURRENT_USER_NAME,
 }) {
+  const activeUserLabel = currentUserName || CURRENT_USER_NAME;
   const [name, setName] = useState('');
   const [role, setRole] = useState('Developer');
   const [searchTerm, setSearchTerm] = useState('');
@@ -78,11 +80,11 @@ export default function TeamMembers({
     const query = searchTerm.trim().toLowerCase();
     if (!query) return teamMembers;
     return teamMembers.filter((member) => (
-      `${member.name} ${member.name === 'You' ? CURRENT_USER_NAME : ''} ${member.role}`
+      `${member.name} ${member.name === 'You' ? activeUserLabel : ''} ${member.role}`
         .toLowerCase()
         .includes(query)
     ));
-  }, [teamMembers, searchTerm]);
+  }, [teamMembers, searchTerm, activeUserLabel]);
   const memberToRemoveTaskCount = memberToRemove
     ? assignmentCounts.get(memberToRemove.name) || 0
     : 0;
@@ -379,7 +381,7 @@ export default function TeamMembers({
               </p>
             ) : filteredMembers.map((member) => {
               const isCurrentUser = member.name === 'You';
-              const displayName = isCurrentUser ? CURRENT_USER_NAME : member.name;
+              const displayName = isCurrentUser ? activeUserLabel : member.name;
               const stat = memberStats.get(member.name) || { total: 0, completed: 0, percentage: 0 };
 
               return (
@@ -544,7 +546,7 @@ export default function TeamMembers({
                     className="h-4 w-4 accent-indigo-600"
                   />
                   <span className="min-w-0 flex-1 truncate font-medium text-stone-700 dark:text-stone-200">
-                    {getAssigneeLabel(member.name)}
+                    {getAssigneeLabel(member.name, activeUserLabel)}
                   </span>
                   <span className="truncate text-xs text-stone-400">{getMemberRole(member)}</span>
                 </label>

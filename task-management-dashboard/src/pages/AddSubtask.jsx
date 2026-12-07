@@ -7,6 +7,7 @@ import {
   TASK_CATEGORIES,
   formatTaskId,
   getAssigneeLabel,
+  CURRENT_USER_NAME,
   findTaskById,
 } from '../utils/taskHelpers';
 
@@ -14,7 +15,12 @@ import {
  * AddSubtask Page.
  * Dedicated route (`/task/:taskId/subtask/new`) for creating a new subtask under a task.
  */
-export default function AddSubtask({ tasks, onAddSubtask, teamMembers = [] }) {
+export default function AddSubtask({
+  tasks,
+  onAddSubtask,
+  teamMembers = [],
+  currentUserName = CURRENT_USER_NAME,
+}) {
   const { taskId } = useParams();
   const navigate = useNavigate();
 
@@ -246,7 +252,7 @@ export default function AddSubtask({ tasks, onAddSubtask, teamMembers = [] }) {
                   <option value="">Unassigned</option>
                   {(teamMembers || []).map((m) => (
                     <option key={m.id} value={m.name}>
-                      {getAssigneeLabel(m.name)}
+                      {getAssigneeLabel(m.name, currentUserName)}
                     </option>
                   ))}
                 </select>

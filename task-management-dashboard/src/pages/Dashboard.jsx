@@ -105,23 +105,45 @@ export default function Dashboard({
   const assigneeOptions = useMemo(() => {
     let unassignedCount = 0;
     const countsByPerson = new Map();
+    const normalizedCurrentUser = (currentUserName || '').trim().toLowerCase();
 
     tasks.forEach((task) => {
-      const assignees = Array.isArray(task.assignees) ? task.assignees.filter(Boolean) : [];
+      const assignees = Array.isArray(task.assignees)
+        ? task.assignees.map((n) => String(n || '').trim()).filter(Boolean)
+        : [];
       if (assignees.length === 0) {
         unassignedCount += 1;
         return;
       }
+
+      const seenInTask = new Set();
       assignees.forEach((name) => {
-        countsByPerson.set(name, (countsByPerson.get(name) || 0) + 1);
+        const lower = name.toLowerCase();
+        const isCurrentUser = lower === 'you' || (normalizedCurrentUser !== '' && lower === normalizedCurrentUser);
+        const key = isCurrentUser ? '__current_user__' : lower;
+        if (seenInTask.has(key)) return;
+        seenInTask.add(key);
+
+        const existing = countsByPerson.get(key);
+        if (existing) {
+          existing.count += 1;
+          if (!isCurrentUser && existing.displayName === existing.displayName.toLowerCase() && name !== lower) {
+            existing.displayName = name;
+          }
+        } else {
+          countsByPerson.set(key, {
+            displayName: isCurrentUser ? 'You' : name,
+            count: 1,
+          });
+        }
       });
     });
 
     const options = Array.from(countsByPerson.entries())
-      .map(([name, count]) => ({
-        value: name,
-        label: getAssigneeLabel(name),
-        count,
+      .map(([key, info]) => ({
+        value: key,
+        label: getAssigneeLabel(info.displayName, currentUserName),
+        count: info.count,
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
 
@@ -129,7 +151,7 @@ export default function Dashboard({
       options.push({ value: 'unassigned', label: 'Unassigned', count: unassignedCount });
     }
     return options;
-  }, [tasks]);
+  }, [tasks, currentUserName]);
 
   const hasActiveFilters = Boolean(
     statusFilter !== 'all' ||
@@ -183,12 +205,24 @@ export default function Dashboard({
       result = result.filter((t) => t.category === selectedCategory);
     }
 
-    // Assignee filter ('unassigned' or specific person's name)
+    // Assignee filter ('unassigned', '__current_user__', or normalized lowercase person name)
     if (assigneeFilter === 'unassigned') {
       result = result.filter((t) => !Array.isArray(t.assignees) || t.assignees.length === 0);
+    } else if (assigneeFilter === '__current_user__') {
+      const normalizedCurrentUser = (currentUserName || '').trim().toLowerCase();
+      result = result.filter(
+        (t) =>
+          Array.isArray(t.assignees) &&
+          t.assignees.some((a) => {
+            const lower = String(a || '').trim().toLowerCase();
+            return lower === 'you' || (normalizedCurrentUser !== '' && lower === normalizedCurrentUser);
+          })
+      );
     } else if (assigneeFilter !== 'all') {
       result = result.filter(
-        (t) => Array.isArray(t.assignees) && t.assignees.includes(assigneeFilter)
+        (t) =>
+          Array.isArray(t.assignees) &&
+          t.assignees.some((a) => String(a || '').trim().toLowerCase() === assigneeFilter)
       );
     }
 
@@ -211,8 +245,8 @@ export default function Dashboard({
             const order = { high: 3, medium: 2, low: 1 };
             compareVal = (order[a.priority] || 0) - (order[b.priority] || 0);
           } else if (tableSort.column === 'assignees') {
-            const nameA = a.assignees?.[0] ? getAssigneeLabel(a.assignees[0]) : '';
-            const nameB = b.assignees?.[0] ? getAssigneeLabel(b.assignees[0]) : '';
+            const nameA = a.assignees?.[0] ? getAssigneeLabel(a.assignees[0], currentUserName) : '';
+            const nameB = b.assignees?.[0] ? getAssigneeLabel(b.assignees[0], currentUserName) : '';
             if (!nameA && nameB) compareVal = 1;
             else if (nameA && !nameB) compareVal = -1;
             else compareVal = nameA.localeCompare(nameB);
@@ -253,6 +287,7 @@ export default function Dashboard({
     priorityFilter,
     selectedCategory,
     assigneeFilter,
+    currentUserName,
     sortBy,
     viewMode,
     tableSort,
@@ -574,6 +609,7 @@ export default function Dashboard({
                         hasAnySelection={selectedTaskIds.length > 0} 
                         selectedTasks={selectedTasks}
                         onDragSelectionChange={setDraggedTaskCount}
+                        currentUserName={currentUserName}
                       />
                     ))
                   ) : (
@@ -684,10 +720,10 @@ export default function Dashboard({
                               {assignees.slice(0, 1).map((assignee) => (
                                 <span
                                   key={assignee}
-                                  title={getAssigneeLabel(assignee)}
+                                  title={getAssigneeLabel(assignee, currentUserName)}
                                   className="max-w-36 truncate rounded-full bg-[#EFECE6] px-2 py-0.5 text-[10px] font-semibold text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300"
                                 >
-                                  {getAssigneeLabel(assignee)}
+                                  {getAssigneeLabel(assignee, currentUserName)}
                                 </span>
                               ))}
                             </div>

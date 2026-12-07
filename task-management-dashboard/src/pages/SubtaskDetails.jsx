@@ -350,7 +350,7 @@ export default function SubtaskDetails({
                       <option value="">Unassigned</option>
                       {(teamMembers || []).map((m) => (
                         <option key={m.id} value={m.name}>
-                          {getAssigneeLabel(m.name)}
+                          {getAssigneeLabel(m.name, currentUserName)}
                         </option>
                       ))}
                     </select>

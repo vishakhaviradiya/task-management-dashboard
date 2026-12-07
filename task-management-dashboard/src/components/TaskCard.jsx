@@ -1,7 +1,7 @@
 ﻿import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, ChevronDown, Lock } from 'lucide-react';
-import { formatDate, formatTaskId, getAssigneeLabel, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
+import { formatDate, formatTaskId, getAssigneeLabel, CURRENT_USER_NAME, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 /**
  * TaskCard Component.
  * Visual representation of an individual task card.
@@ -23,6 +23,7 @@ export default function TaskCard({
   hasAnySelection = false, // 👈 Yeh naya prop add hota hai
   selectedTasks = [],
   onDragSelectionChange,
+  currentUserName = CURRENT_USER_NAME,
 }) {
   const navigate = useNavigate();
   const [showMenu, setShowMenu] = useState(false);
@@ -269,9 +270,9 @@ export default function TaskCard({
                   <span
                     key={assignee}
                     className="max-w-full truncate rounded-full bg-[#EFECE6] px-2 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
-                    title={getAssigneeLabel(assignee)}
+                    title={getAssigneeLabel(assignee, currentUserName)}
                   >
-                    {getAssigneeLabel(assignee)}
+                    {getAssigneeLabel(assignee, currentUserName)}
                   </span>
                 ))}
               </div>

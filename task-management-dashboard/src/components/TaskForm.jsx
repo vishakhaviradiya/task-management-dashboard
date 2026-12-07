@@ -6,6 +6,7 @@ import {
   TASK_CATEGORIES,
   validateTask,
   getAssigneeLabel,
+  CURRENT_USER_NAME,
 } from '../utils/taskHelpers';
 
 /**
@@ -24,6 +25,7 @@ export default function TaskForm({
   onSubmit,
   initialData = null,
   teamMembers = [],
+  currentUserName = CURRENT_USER_NAME,
 }) {
   const isEditing = Boolean(initialData && initialData.id);
 
@@ -225,7 +227,7 @@ export default function TaskForm({
                   <option value="">Unassigned</option>
                   {teamMembers.map((member) => (
                     <option key={member.id} value={member.name}>
-                      {getAssigneeLabel(member.name)}
+                      {getAssigneeLabel(member.name, currentUserName)}
                     </option>
                   ))}
                 </select>

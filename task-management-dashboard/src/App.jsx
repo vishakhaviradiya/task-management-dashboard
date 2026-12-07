@@ -440,6 +440,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   tasks={tasks}
                   onAddSubtask={addSubtask}
                   teamMembers={teamMembers}
+                  currentUserName={activeUserName}
                 />
               }
             />
@@ -514,6 +515,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onUpdateTask={updateTask}
                   onInviteMember={handleInviteTeamMember}
                   onCancelInvite={handleCancelTeamInvite}
+                  currentUserName={activeUserName}
                 />
               }
             />
@@ -530,6 +532,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         onSubmit={handleCreateTaskSubmit}
         initialData={{ status: createModal.defaultStatus }}
         teamMembers={teamMembers}
+        currentUserName={activeUserName}
       />
 
       {/* Edit Task Modal */}
@@ -539,6 +542,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         onSubmit={handleEditTaskSubmit}
         initialData={editingTask}
         teamMembers={teamMembers}
+        currentUserName={activeUserName}
       />
 
       {/* Delete Confirmation Modal */}
