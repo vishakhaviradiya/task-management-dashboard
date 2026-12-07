@@ -28,12 +28,15 @@ const normalizeInviteFromDb = (row) => ({
  */
 export function useTeamMembers({
   userId = null,
+  currentUserName = '',
+  currentUserEmail = '',
   onNotify,
   recordActivity,
   unassignTasksFromMember,
 }) {
   const [teamMembers, setTeamMembers] = useState([]);
   const [teamInvites, setTeamInvites] = useState([]);
+  const [onlineUsers, setOnlineUsers] = useState([]);
 
   // Clear legacy localStorage keys on startup
   useEffect(() => {
@@ -170,6 +173,51 @@ export function useTeamMembers({
       supabase.removeChannel(channel);
     };
   }, [userId]);
+
+  // Live Online Presence tracking for active team members
+  useEffect(() => {
+    if (!userId) {
+      setOnlineUsers([]);
+      return undefined;
+    }
+
+    const presenceChannel = supabase.channel('workspace-presence', {
+      config: { presence: { key: userId } },
+    });
+
+    const syncPresence = () => {
+      const state = presenceChannel.presenceState();
+      const byUserId = new Map();
+      Object.values(state).forEach((entries) => {
+        (entries || []).forEach((entry) => {
+          if (entry?.userId) {
+            byUserId.set(entry.userId, entry);
+          }
+        });
+      });
+      setOnlineUsers(Array.from(byUserId.values()));
+    };
+
+    presenceChannel
+      .on('presence', { event: 'sync' }, syncPresence)
+      .on('presence', { event: 'join' }, syncPresence)
+      .on('presence', { event: 'leave' }, syncPresence)
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          await presenceChannel.track({
+            userId,
+            name: currentUserName || '',
+            email: currentUserEmail || '',
+            onlineAt: new Date().toISOString(),
+          });
+        }
+      });
+
+    return () => {
+      presenceChannel.untrack();
+      supabase.removeChannel(presenceChannel);
+    };
+  }, [userId, currentUserName, currentUserEmail]);
 
   const addMember = useCallback((member) => {
     if (teamMembers.some((item) => item.name.toLowerCase() === member.name.toLowerCase())) {
@@ -331,6 +379,7 @@ export function useTeamMembers({
   return {
     teamMembers,
     teamInvites,
+    onlineUsers,
     addMember,
     removeMember,
     updateMember,

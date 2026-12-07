@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
@@ -29,8 +29,32 @@ export default function TeamMembers({
   onInviteMember,
   onCancelInvite,
   currentUserName = CURRENT_USER_NAME,
+  onlineUsers = [],
+  currentUserId = null,
 }) {
   const activeUserLabel = currentUserName || CURRENT_USER_NAME;
+
+  const isMemberOnline = useCallback(
+    (isCurrentUser, displayName) => {
+      if (isCurrentUser && currentUserId && onlineUsers.some((u) => u.userId === currentUserId)) {
+        return true;
+      }
+      const normalized = (displayName || '').trim().toLowerCase();
+      if (!normalized) return false;
+      return onlineUsers.some((u) => (u.name || '').trim().toLowerCase() === normalized);
+    },
+    [onlineUsers, currentUserId]
+  );
+
+  const onlineCount = useMemo(
+    () =>
+      teamMembers.filter((member) => {
+        const isCurrentUser = member.name === 'You';
+        const displayName = isCurrentUser ? activeUserLabel : member.name;
+        return isMemberOnline(isCurrentUser, displayName);
+      }).length,
+    [teamMembers, activeUserLabel, isMemberOnline]
+  );
   const [name, setName] = useState('');
   const [role, setRole] = useState('Developer');
   const [searchTerm, setSearchTerm] = useState('');
@@ -238,6 +262,11 @@ export default function TeamMembers({
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-semibold text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
             {teamMembers.length} member{teamMembers.length === 1 ? '' : 's'}
+            {onlineCount > 0 && (
+              <span className="ml-1.5 text-emerald-600 dark:text-emerald-400">
+                · {onlineCount} online
+              </span>
+            )}
           </span>
           <button
             type="button"
@@ -382,32 +411,41 @@ export default function TeamMembers({
             ) : filteredMembers.map((member) => {
               const isCurrentUser = member.name === 'You';
               const displayName = isCurrentUser ? activeUserLabel : member.name;
+              const isOnline = isMemberOnline(isCurrentUser, displayName);
               const stat = memberStats.get(member.name) || { total: 0, completed: 0, percentage: 0 };
 
               return (
                 <div key={member.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="flex min-w-0 items-center gap-3 flex-1">
                     {/* 1. Avatar Photo */}
-                    <label
-                      title="Upload profile photo"
-                      className="group relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-xs font-bold text-[#9E4F24] ring-1 ring-indigo-200 dark:bg-amber-950 dark:text-amber-300 dark:ring-indigo-800"
-                    >
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="sr-only"
-                        aria-label={`Upload profile photo for ${displayName}`}
-                        onChange={(event) => handleAvatarChange(event, member)}
-                      />
-                      {member.avatarUrl ? (
-                        <img src={member.avatarUrl} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        displayName.slice(0, 2).toUpperCase()
+                    <div className="relative shrink-0">
+                      <label
+                        title="Upload profile photo"
+                        className="group relative flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-xs font-bold text-[#9E4F24] ring-1 ring-indigo-200 dark:bg-amber-950 dark:text-amber-300 dark:ring-indigo-800"
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="sr-only"
+                          aria-label={`Upload profile photo for ${displayName}`}
+                          onChange={(event) => handleAvatarChange(event, member)}
+                        />
+                        {member.avatarUrl ? (
+                          <img src={member.avatarUrl} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          displayName.slice(0, 2).toUpperCase()
+                        )}
+                        <span className="absolute inset-0 flex items-center justify-center bg-stone-950/45 text-white opacity-0 transition group-hover:opacity-100">
+                          <Camera className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                      </label>
+                      {isOnline && (
+                        <span
+                          title="Online now"
+                          className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-[#FFFDF9] dark:ring-stone-900"
+                        />
                       )}
-                      <span className="absolute inset-0 flex items-center justify-center bg-stone-950/45 text-white opacity-0 transition group-hover:opacity-100">
-                        <Camera className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                    </label>
+                    </div>
 
                     {/* 2. Member Info & Performance Progress Bar */}
                     <div className="min-w-0 flex-1">
@@ -418,6 +456,12 @@ export default function TeamMembers({
                         {isCurrentUser && (
                           <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#9E4F24] dark:bg-amber-950 dark:text-amber-300">
                             You
+                          </span>
+                        )}
+                        {isOnline && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                            Online
                           </span>
                         )}
                       </div>
