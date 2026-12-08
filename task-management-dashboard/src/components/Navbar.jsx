@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Info,
-  Trash2,
   CheckCheck,
   X,
   History,

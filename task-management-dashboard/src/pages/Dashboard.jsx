@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, FolderOpen, Trash2, ChevronDown, ChevronUp, ArrowUpDown, Lock, Edit3 } from 'lucide-react';
+import { Plus, FolderOpen, Trash2, ChevronDown, ChevronUp, Lock, Edit3 } from 'lucide-react';
 import TaskCard from '../components/TaskCard';
 import StatCard from '../components/StatCard';
 import FilterBar from '../components/FilterBar';
@@ -20,8 +20,6 @@ import { TASK_STATUSES, CURRENT_USER_NAME, formatDate, formatTaskId, getAssignee
  */
 export default function Dashboard({
   tasks,
-  activityLogs = [],
-  onAddTask,
   onUpdateTask,
   onEditTask,
   onDeleteRequest,
@@ -322,7 +320,7 @@ export default function Dashboard({
     setDragOverColumn(columnId);
   };
 
-  const handleDragLeave = (e, columnId) => {
+  const handleDragLeave = (e) => {
     // Sirf tab reset karo jab mouse column ke bahar jaye (child elements pe nahi)
     if (!e.currentTarget.contains(e.relatedTarget)) {
       setDragOverColumn(null);
@@ -563,7 +561,7 @@ export default function Dashboard({
               <div
                 key={status.id}
                 onDragOver={(e) => handleDragOver(e, status.id)}
-                onDragLeave={(e) => handleDragLeave(e, status.id)}
+                onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, status.id)}
                 className={`bg-[#EFECE6]/70 dark:bg-stone-900/50 rounded-2xl p-3 border transition-all min-h-[300px] flex flex-col ${isTarget
                   ? 'border-[#C86D3B] bg-amber-50/40 dark:bg-amber-950/20 ring-2 ring-[#C86D3B]/20'

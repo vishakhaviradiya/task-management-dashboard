@@ -385,8 +385,6 @@ const [priorityFilter, setPriorityFilter] = useState('all');
               element={
                 <Dashboard
                   tasks={tasks}
-                  activityLogs={activityLogs}
-                  onAddTask={addTask}
                   onUpdateTask={updateTask}
                   onEditTask={handleOpenEditModal}
                   onDeleteRequest={handleDeleteRequest}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Calendar, Tag, AlertCircle, ChevronDown } from 'lucide-react';
+import { X, AlertCircle, ChevronDown } from 'lucide-react';
 import {
   TASK_STATUSES,
   TASK_PRIORITIES,

@@ -1,86 +1,63 @@
-# Task Management Dashboard (Mini Trello)
+# Task Management Dashboard
 
-A complete, production-ready React practice project designed to teach and evaluate core and intermediate React fundamentals in a real-world application.
+A React task-management dashboard built with Vite, Tailwind CSS, and Supabase.
 
----
+## Features
 
-## 📁 Exact Project Structure
+- Sign in and sign up with Supabase authentication
+- Kanban board and list views with task search, filters, sorting, and bulk actions
+- Task due dates, calendar scheduling, subtasks, comments, and assignees
+- Team member management, in-app notifications, and activity history
+- Analytics, dark mode, and a recycle bin with task restoration
 
-```text
-D:\task-management-dashboard\
- ├── src/
- │    ├── components/
- │    │    ├── ConfirmModal.jsx    # Delete confirmation modal
- │    │    ├── FilterBar.jsx       # Status, priority & category filters + View toggle
- │    │    ├── Navbar.jsx          # Top navbar with search, theme toggle, and "+ Add Task"
- │    │    ├── Pagination.jsx      # Pagination component for list/table view
- │    │    ├── SearchBar.jsx       # Search input with useRef focus & Ctrl+K shortcut
- │    │    ├── Sidebar.jsx         # Organix navigation menu & category label tags
- │    │    ├── StatCard.jsx        # Summary metrics for total, pending, in-progress & done
- │    │    ├── TaskCard.jsx        # Task card with priority colors, avatars & drag handles
- │    │    ├── TaskForm.jsx        # Controlled modal form with field validation
- │    │    └── Toast.jsx           # Toast notification alert banner
- │    │
- │    ├── pages/
- │    │    ├── Dashboard.jsx       # Kanban board, stat cards, and table view
- │    │    ├── TaskDetails.jsx     # Route for /task/:id with complete task info & editing
- │    │    └── NotFound.jsx        # 404 Not Found page
- │    │
- │    ├── hooks/
- │    │    ├── useLocalStorage.js # Custom hook for localStorage synchronization
- │    │    └── useTasks.js        # Custom hook for task CRUD operations
- │    │
- │    ├── utils/
- │    │    └── taskHelpers.js      # Seed tasks, priority colors, and validator
- │    │
- │    ├── App.jsx                  # Main routing, theme management & lifted state
- │    ├── main.jsx                 # React root & HashRouter setup
- │    └── index.css                # Tailwind CSS styling & custom scrollbars
- ├── README.md                     # Intern guide & 100/100 evaluation checklist
- ├── package.json
- └── vite.config.js
-```
+## Requirements
 
----
+- Node.js and npm versions supported by the installed Vite version
+- A Supabase project
+- Cloudflare Turnstile site key (optional; used by the sign-in page when configured)
 
-## 🧠 React Concepts Guide
+## Setup
 
-| React Concept | Where to Use | File Reference |
-| :--- | :--- | :--- |
-| **JSX** | All components | All `.jsx` files in `src/` |
-| **Functional Components** | Dashboard, TaskCard, Navbar, Sidebar, TaskDetails | `src/components/*` & `src/pages/*` |
-| **Props** | Pass task data and action handlers to TaskCard and StatCard | `TaskCard.jsx`, `StatCard.jsx`, `FilterBar.jsx` |
-| **useState** | Manage tasks, form inputs, active views, and modal states | `TaskForm.jsx`, `Dashboard.jsx`, `App.jsx` |
-| **useEffect** | LocalStorage synchronization, dark mode, keyboard shortcuts | `useLocalStorage.js`, `SearchBar.jsx`, `ConfirmModal.jsx` |
-| **useRef** | Search input auto-focus (`Ctrl+K` or `/`) | `SearchBar.jsx` |
-| **useMemo** | Filtered task calculations, sorting, and dashboard stats | `Dashboard.jsx` |
-| **useCallback** | Task action handlers (`addTask`, `updateTask`, `deleteTask`, `moveTaskStatus`) | `useTasks.js`, `App.jsx` |
-| **Conditional Rendering** | Empty states, task statuses, validation errors, and modals | `TaskForm.jsx`, `Dashboard.jsx`, `ConfirmModal.jsx` |
-| **List Rendering** | Display task cards using `.map()`, columns, category tags | `Dashboard.jsx`, `TaskCard.jsx`, `Sidebar.jsx` |
-| **Event Handling** | Add, edit, delete, and HTML5 drag & drop | `TaskCard.jsx`, `TaskForm.jsx`, `Dashboard.jsx` |
-| **Controlled Components** | Task Form (Title, Priority, Category, Status, Due Date) | `TaskForm.jsx` |
-| **React Router** | Dashboard (`/`), Task Details (`/task/:id`), 404 (`*`) | `App.jsx`, `TaskDetails.jsx`, `NotFound.jsx` |
-| **Component Reusability** | Reusable `StatCard`, `TaskCard`, `ConfirmModal`, `Toast`, `Pagination` | `src/components/*` |
-| **Lifting State Up** | Centralized tasks, theme, search term, and category filter | `App.jsx` |
+1. Install dependencies:
 
----
+   ```powershell
+   npm install
+   ```
 
-## 🚀 Running the Project
+2. Create a local environment file from the example:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+3. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env` using your Supabase project settings. Set `VITE_TURNSTILE_SITE_KEY` if you want Turnstile enabled.
+
+4. Configure the Supabase database with the tables used by the app: `profiles`, `tasks`, `team_members`, `notifications`, and `activity_logs`. Apply appropriate Row Level Security policies for authenticated users. Database schema and policies must be configured in Supabase.
+
+5. Start the development server:
+
+   ```powershell
+   npm run dev
+   ```
+
+## Available commands
 
 ```powershell
-cd D:\task-management-dashboard
-npm run dev
+npm run dev     # Start the local development server
+npm run lint    # Lint application source files
+npm run build   # Create a production build in dist/
+npm run preview # Preview the production build locally
 ```
 
----
+## Project structure
 
-## 📋 Evaluation Checklist (100 / 100)
+```text
+src/
+  components/   Reusable UI, task forms, navigation, filters, and dialogs
+  hooks/        Task, team-member, notification, and storage hooks
+  pages/        Dashboard, calendar, analytics, task, team, and recycle-bin pages
+  utils/        Supabase client, authentication, and task helpers
+  App.jsx       Routes and shared application state
+```
 
-- [x] Component structure and reusability (15 marks)
-- [x] Props and state management (15 marks)
-- [x] Hooks implementation (15 marks)
-- [x] CRUD functionality (20 marks)
-- [x] Search, filter and sorting (10 marks)
-- [x] React Router (10 marks)
-- [x] UI and responsive design (10 marks)
-- [x] Code quality and folder structure (5 marks)
+Keep real environment values in the local `.env` file. It is ignored by Git; `.env.example` contains placeholders for setup.
