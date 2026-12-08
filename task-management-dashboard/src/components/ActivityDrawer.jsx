@@ -12,8 +12,6 @@ const EVENT_LABELS = {
   member_added: 'Member Added',
   member_removed: 'Member Removed',
   member_updated: 'Member Updated',
-  invite_saved: 'Invite Saved',
-  invite_cancelled: 'Invite Cancelled',
 };
 
 const EVENT_FILTERS = [
@@ -28,7 +26,6 @@ const EVENT_FILTERS = [
   { value: 'member_added', label: 'Member Added' },
   { value: 'member_removed', label: 'Member Removed' },
   { value: 'member_updated', label: 'Member Updated' },
-  { value: 'invite', label: 'Invite Activity' },
 ];
 
 const getEventLabel = (type) => EVENT_LABELS[type] || 'Activity';
@@ -73,8 +70,7 @@ export default function ActivityDrawer({
       .sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0))
       .filter((log) => {
         const matchesFilter = eventFilter === 'all'
-          || log.type === eventFilter
-          || (eventFilter === 'invite' && ['invite_saved', 'invite_cancelled'].includes(log.type));
+          || log.type === eventFilter;
         if (!matchesFilter) return false;
         if (!query) return true;
         const searchableText = [

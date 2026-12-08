@@ -1,15 +1,13 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Check,
   ChevronDown,
   ClipboardList,
-  Mail,
   Plus,
   Search,
   Trash2,
   Users,
-  X,
 } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import {
@@ -20,41 +18,14 @@ import {
 
 export default function TeamMembers({
   teamMembers = [],
-  teamInvites = [],
   tasks = [],
   onAddMember,
   onRemoveMember,
   onUpdateMember,
   onUpdateTask,
-  onInviteMember,
-  onCancelInvite,
   currentUserName = CURRENT_USER_NAME,
-  onlineUsers = [],
-  currentUserId = null,
 }) {
   const activeUserLabel = currentUserName || CURRENT_USER_NAME;
-
-  const isMemberOnline = useCallback(
-    (isCurrentUser, displayName) => {
-      if (isCurrentUser && currentUserId && onlineUsers.some((u) => u.userId === currentUserId)) {
-        return true;
-      }
-      const normalized = (displayName || '').trim().toLowerCase();
-      if (!normalized) return false;
-      return onlineUsers.some((u) => (u.name || '').trim().toLowerCase() === normalized);
-    },
-    [onlineUsers, currentUserId]
-  );
-
-  const onlineCount = useMemo(
-    () =>
-      teamMembers.filter((member) => {
-        const isCurrentUser = member.name === 'You';
-        const displayName = isCurrentUser ? activeUserLabel : member.name;
-        return isMemberOnline(isCurrentUser, displayName);
-      }).length,
-    [teamMembers, activeUserLabel, isMemberOnline]
-  );
   const [name, setName] = useState('');
   const [role, setRole] = useState('Developer');
   const [searchTerm, setSearchTerm] = useState('');
@@ -64,10 +35,6 @@ export default function TeamMembers({
   const [formError, setFormError] = useState('');
   const [memberToRemove, setMemberToRemove] = useState(null);
   const [avatarError, setAvatarError] = useState('');
-  const [isInviteFormOpen, setIsInviteFormOpen] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState('Developer');
-  const [inviteError, setInviteError] = useState('');
   const taskPickerRef = useRef(null);
 
   const memberStats = useMemo(() => {
@@ -188,33 +155,6 @@ export default function TeamMembers({
     reader.readAsDataURL(file);
   };
 
-  const handleInviteSubmit = (event) => {
-    event.preventDefault();
-    const email = inviteEmail.trim().toLowerCase();
-    if (!email) {
-      setInviteError('Enter an email address to create an invite.');
-      return;
-    }
-    if (teamInvites.some((invite) => invite.email.toLowerCase() === email)) {
-      setInviteError('A pending invite already exists for this email.');
-      return;
-    }
-
-    const added = onInviteMember({
-      id: `invite-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      email,
-      role: inviteRole,
-      status: 'pending',
-      invitedAt: new Date().toISOString(),
-    });
-    if (added) {
-      setInviteEmail('');
-      setInviteRole('Developer');
-      setInviteError('');
-      setIsInviteFormOpen(false);
-    }
-  };
-
   const handleTaskSelect = (task) => {
     setSelectedTaskId(task.id);
     setSelectedAssignees(
@@ -262,67 +202,9 @@ export default function TeamMembers({
         <div className="flex items-center gap-2">
           <span className="rounded-full border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-semibold text-stone-500 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-400">
             {teamMembers.length} member{teamMembers.length === 1 ? '' : 's'}
-            {onlineCount > 0 && (
-              <span className="ml-1.5 text-emerald-600 dark:text-emerald-400">
-                · {onlineCount} online
-              </span>
-            )}
           </span>
-          <button
-            type="button"
-            onClick={() => setIsInviteFormOpen((open) => !open)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C86D3B] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#B45D2E]"
-          >
-            <Mail className="h-4 w-4" aria-hidden="true" />
-            Invite Member
-          </button>
         </div>
       </header>
-
-      {isInviteFormOpen && (
-        <section className="rounded-2xl border border-indigo-100 bg-[#EFECE6]/60 p-4 dark:border-indigo-900/60 dark:bg-amber-950/20">
-          <form onSubmit={handleInviteSubmit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_180px_auto_auto]">
-            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-              Email address
-              <input
-                type="email"
-                required
-                value={inviteEmail}
-                onChange={(event) => setInviteEmail(event.target.value)}
-                placeholder="name@example.com"
-                className="mt-1.5 w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2.5 text-sm font-normal text-stone-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100 dark:focus:ring-indigo-950"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-stone-700 dark:text-stone-300">
-              Role
-              <select
-                value={inviteRole}
-                onChange={(event) => setInviteRole(event.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2.5 text-sm font-normal text-stone-900 outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
-              >
-                {TEAM_ROLES.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            <button type="submit" className="rounded-xl bg-[#C86D3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B45D2E]">
-              Save Invite
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsInviteFormOpen(false);
-                setInviteError('');
-              }}
-              className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-2.5 text-sm font-semibold text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
-            >
-              Cancel
-            </button>
-          </form>
-          <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-            Saves a pending invite in your workspace; no email is sent automatically.
-          </p>
-          {inviteError && <p className="mt-2 text-xs font-medium text-rose-600">{inviteError}</p>}
-        </section>
-      )}
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900">
@@ -411,41 +293,32 @@ export default function TeamMembers({
             ) : filteredMembers.map((member) => {
               const isCurrentUser = member.name === 'You';
               const displayName = isCurrentUser ? activeUserLabel : member.name;
-              const isOnline = isMemberOnline(isCurrentUser, displayName);
               const stat = memberStats.get(member.name) || { total: 0, completed: 0, percentage: 0 };
 
               return (
                 <div key={member.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="flex min-w-0 items-center gap-3 flex-1">
                     {/* 1. Avatar Photo */}
-                    <div className="relative shrink-0">
-                      <label
-                        title="Upload profile photo"
-                        className="group relative flex h-10 w-10 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-xs font-bold text-[#9E4F24] ring-1 ring-indigo-200 dark:bg-amber-950 dark:text-amber-300 dark:ring-indigo-800"
-                      >
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="sr-only"
-                          aria-label={`Upload profile photo for ${displayName}`}
-                          onChange={(event) => handleAvatarChange(event, member)}
-                        />
-                        {member.avatarUrl ? (
-                          <img src={member.avatarUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          displayName.slice(0, 2).toUpperCase()
-                        )}
-                        <span className="absolute inset-0 flex items-center justify-center bg-stone-950/45 text-white opacity-0 transition group-hover:opacity-100">
-                          <Camera className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                      </label>
-                      {isOnline && (
-                        <span
-                          title="Online now"
-                          className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-[#FFFDF9] dark:ring-stone-900"
-                        />
+                    <label
+                      title="Upload profile photo"
+                      className="group relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-indigo-100 text-xs font-bold text-[#9E4F24] ring-1 ring-indigo-200 dark:bg-amber-950 dark:text-amber-300 dark:ring-indigo-800"
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="sr-only"
+                        aria-label={`Upload profile photo for ${displayName}`}
+                        onChange={(event) => handleAvatarChange(event, member)}
+                      />
+                      {member.avatarUrl ? (
+                        <img src={member.avatarUrl} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        displayName.slice(0, 2).toUpperCase()
                       )}
-                    </div>
+                      <span className="absolute inset-0 flex items-center justify-center bg-stone-950/45 text-white opacity-0 transition group-hover:opacity-100">
+                        <Camera className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    </label>
 
                     {/* 2. Member Info & Performance Progress Bar */}
                     <div className="min-w-0 flex-1">
@@ -456,12 +329,6 @@ export default function TeamMembers({
                         {isCurrentUser && (
                           <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#9E4F24] dark:bg-amber-950 dark:text-amber-300">
                             You
-                          </span>
-                        )}
-                        {isOnline && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                            Online
                           </span>
                         )}
                       </div>
@@ -612,44 +479,6 @@ export default function TeamMembers({
           )}
         </section>
       </div>
-      {teamInvites.length > 0 && (
-        <section className="rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-5 shadow-sm dark:border-stone-800 dark:bg-stone-900">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">Pending invites</h2>
-              <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-                Synced with your workspace; these invitations have not been emailed.
-              </p>
-            </div>
-            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-              {teamInvites.length} pending
-            </span>
-          </div>
-          <div className="divide-y divide-stone-100 dark:divide-stone-800">
-            {teamInvites.map((invite) => (
-              <div key={invite.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-stone-800 dark:text-stone-200">
-                    {invite.email}
-                  </p>
-                  <p className="text-xs text-stone-500 dark:text-stone-400">
-                    {invite.role} · Pending
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onCancelInvite(invite.id)}
-                  aria-label={`Cancel invite for ${invite.email}`}
-                  title="Cancel invite"
-                  className="rounded-lg p-2 text-stone-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
       <ConfirmModal
         isOpen={Boolean(memberToRemove)}
         title="Remove team member?"

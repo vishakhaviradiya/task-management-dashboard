@@ -198,17 +198,11 @@ export default function App() {
 
   const {
     teamMembers,
-    teamInvites,
-    onlineUsers,
     addMember: handleAddTeamMember,
     removeMember: handleRemoveTeamMember,
     updateMember: handleUpdateTeamMember,
-    inviteMember: handleInviteTeamMember,
-    cancelInvite: handleCancelTeamInvite,
   } = useTeamMembers({
     userId: authSession?.user?.id,
-    currentUserName: activeUserName,
-    currentUserEmail: authSession?.user?.email || '',
     onNotify: showNotification,
     recordActivity,
     unassignTasksFromMember,
@@ -510,17 +504,12 @@ const [priorityFilter, setPriorityFilter] = useState('all');
               element={
                 <TeamMembers
                   teamMembers={teamMembers}
-                  teamInvites={teamInvites || []}
                   tasks={tasks}
                   onAddMember={handleAddTeamMember}
                   onRemoveMember={handleRemoveTeamMember}
                   onUpdateMember={handleUpdateTeamMember}
                   onUpdateTask={updateTask}
-                  onInviteMember={handleInviteTeamMember}
-                  onCancelInvite={handleCancelTeamInvite}
                   currentUserName={activeUserName}
-                  onlineUsers={onlineUsers}
-                  currentUserId={authSession?.user?.id || null}
                 />
               }
             />
