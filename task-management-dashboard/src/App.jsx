@@ -17,8 +17,13 @@ import RecycleBin from './pages/RecycleBin';
 import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import Login from './pages/Login';
+import ResetPassword from './pages/ResetPassword';
+import PendingAccess from './pages/PendingAccess';
+import Projects from './pages/Projects';
+import ProjectMembers from './pages/ProjectMembers';
 import useTasks from './hooks/useTasks';
 import useTeamMembers from './hooks/useTeamMembers';
+import useProjects from './hooks/useProjects';
 import useNotifications from './hooks/useNotifications';
 import { getCurrentSession, subscribeToAuthChanges, signIn, signOut, updateUserPreference } from './utils/auth';
 import { CURRENT_USER_NAME } from './utils/taskHelpers';
@@ -51,6 +56,9 @@ export default function App() {
   const location = useLocation();
   const [authSession, setAuthSession] = useState(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(
+    () => window.location.pathname === '/reset-password' || window.location.hash.includes('type=recovery')
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -68,8 +76,13 @@ export default function App() {
         if (isMounted) setIsAuthLoading(false);
       });
 
-    const unsubscribe = subscribeToAuthChanges((session) => {
+    const unsubscribe = subscribeToAuthChanges((session, event) => {
       if (isMounted) {
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsPasswordRecovery(true);
+        } else if (event === 'SIGNED_OUT') {
+          setIsPasswordRecovery(false);
+        }
         setAuthSession(session);
         setIsAuthLoading(false);
       }
@@ -198,6 +211,8 @@ export default function App() {
 
   const {
     teamMembers,
+    registeredUsers,
+    isTeamMembersLoading,
     addMember: handleAddTeamMember,
     removeMember: handleRemoveTeamMember,
     updateMember: handleUpdateTeamMember,
@@ -207,6 +222,48 @@ export default function App() {
     recordActivity,
     unassignTasksFromMember,
   });
+
+  const {
+    projects,
+    projectMembers,
+    isProjectsLoading,
+    addProject,
+    deleteProject,
+    addMemberToProject,
+    removeMemberFromProject,
+  } = useProjects({
+    userId: authSession?.user?.id,
+    onNotify: showNotification,
+    recordActivity,
+  });
+
+  const isAdmin = String(authSession?.user?.role || '').toLowerCase() === 'admin';
+  const currentUserEmail = (authSession?.user?.email || '').trim().toLowerCase();
+  const isTeamMember =
+    isAdmin ||
+    Boolean(
+      currentUserEmail &&
+        teamMembers.some(
+          (m) => m.email && m.email.trim().toLowerCase() === currentUserEmail
+        )
+    );
+
+  const activeProjectMatch = location.pathname.match(/^\/project\/([^/]+)/);
+  const activeProjectId = activeProjectMatch ? decodeURIComponent(activeProjectMatch[1]) : null;
+  const activeProject = activeProjectId
+    ? projects.find((p) => p.id === activeProjectId) || null
+    : null;
+  const visibleTasks = activeProjectId
+    ? tasks.filter((t) => t.project_id === activeProjectId)
+    : tasks;
+  const visibleDeletedTasks = activeProjectId
+    ? deletedTasks.filter((t) => t.project_id === activeProjectId)
+    : deletedTasks;
+  const activeProjectMemberIds = activeProjectId
+    ? projectMembers
+        .filter((pm) => pm.projectId === activeProjectId)
+        .map((pm) => pm.memberId)
+    : [];
 
   // Global search & category filter lifted up to App/Navbar
   const [searchTerm, setSearchTerm] = useState('');
@@ -232,9 +289,13 @@ const [priorityFilter, setPriorityFilter] = useState('all');
   // Handler to submit new task
   const handleCreateTaskSubmit = useCallback(
     (newTaskData) => {
-      addTask({ ...newTaskData, status: newTaskData.status || createModal.defaultStatus });
+      addTask({
+        ...newTaskData,
+        status: newTaskData.status || createModal.defaultStatus,
+        project_id: newTaskData.project_id || activeProjectId || null,
+      });
     },
-    [addTask, createModal.defaultStatus]
+    [addTask, createModal.defaultStatus, activeProjectId]
   );
 
   // Handler to open edit task modal
@@ -322,14 +383,39 @@ const [priorityFilter, setPriorityFilter] = useState('all');
     );
   }
 
+  if (isPasswordRecovery || location.pathname === '/reset-password') {
+    return (
+      <ResetPassword
+        hasSession={Boolean(authSession)}
+        onComplete={() => {
+          setIsPasswordRecovery(false);
+          navigate(authSession ? '/dashboard' : '/login', { replace: true });
+        }}
+      />
+    );
+  }
+
   if (!authSession) {
     return (
       <Routes>
         <Route path="/" element={<Home tasks={tasks} />} />
         <Route path="/login" element={<Login onLogin={handleLogin} onSignUpSuccess={handleSignUpSuccess} />} />
+        <Route path="/reset-password" element={<ResetPassword hasSession={false} onComplete={() => setIsPasswordRecovery(false)} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
+  }
+
+  if (isTeamMembersLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F4] text-sm font-semibold text-stone-600 dark:bg-stone-950 dark:text-stone-300">
+        Checking team access…
+      </div>
+    );
+  }
+
+  if (!isTeamMember) {
+    return <PendingAccess user={authSession.user} onLogout={handleLogout} />;
   }
 
   return (
@@ -341,21 +427,23 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         selectedCategory={selectedCategory}
         onSelectCategory={(cat) => {
           setSelectedCategory(cat);
-          navigate('/dashboard');
+          navigate(activeProjectId ? `/project/${activeProjectId}` : '/projects');
         }}
         statusFilter={statusFilter}      
         onStatusChange={setStatusFilter}
         priorityFilter={priorityFilter}       
         onPriorityChange={setPriorityFilter}
-        deletedTaskCount={deletedTasks.length}
-        teamMemberCount={teamMembers.length}
+        deletedTaskCount={visibleDeletedTasks.length}
+        teamMemberCount={activeProjectId ? activeProjectMemberIds.length : teamMembers.length}
+        activeProject={activeProject}
+        isAdmin={isAdmin}
       />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Navbar with full notification system */}
         <Navbar
-          showSearch={location.pathname === '/dashboard'}
+          showSearch={location.pathname === '/dashboard' || Boolean(activeProjectId)}
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           isDarkMode={isDarkMode}
@@ -372,40 +460,88 @@ const [priorityFilter, setPriorityFilter] = useState('all');
 
         {/* Scrollable Page Body */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
-          {isTasksLoading ? (
+          {isTasksLoading || isProjectsLoading ? (
             <div className="flex min-h-[50vh] items-center justify-center text-sm font-semibold text-stone-500 dark:text-stone-400">
-              Loading tasks from Supabase…
+              Loading workspace from Supabase…
             </div>
           ) : (
           <Routes>
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/" element={<Navigate to="/projects" replace />} />
+                <Route path="/login" element={<Navigate to="/projects" replace />} />
                 <Route
-                 path="/dashboard"
-              element={
-                <Dashboard
-                  tasks={tasks}
-                  onUpdateTask={updateTask}
-                  onEditTask={handleOpenEditModal}
-                  onDeleteRequest={handleDeleteRequest}
-                  onDeleteMultipleTasks={deleteMultipleTasks}
-                  onMoveMultipleTasksStatus={moveMultipleTasksStatus}
-                  onMoveStatus={moveTaskStatus}
-                  searchTerm={searchTerm}
-                  onSearchChange={setSearchTerm}
-                  selectedCategory={selectedCategory}
-                  onSelectCategory={setSelectedCategory}
-                  statusFilter={statusFilter}
-                  onStatusChange={setStatusFilter}
-                  priorityFilter={priorityFilter}
-                  onPriorityChange={setPriorityFilter}
-                  viewMode={viewMode}
-                  onViewModeChange={handleViewModeChange}
-                  onOpenCreateModal={handleOpenCreateModal}
-                  currentUserName={activeUserName}
+                  path="/projects"
+                  element={
+                    <Projects
+                      projects={projects}
+                      projectMembers={projectMembers}
+                      tasks={tasks}
+                      isAdmin={isAdmin}
+                      onAddProject={addProject}
+                      onDeleteProject={deleteProject}
+                      currentUserName={activeUserName}
+                    />
+                  }
                 />
-              }
-            />
+                <Route
+                  path="/project/:projectId"
+                  element={
+                    <Dashboard
+                      tasks={visibleTasks}
+                      onUpdateTask={updateTask}
+                      onEditTask={handleOpenEditModal}
+                      onDeleteRequest={handleDeleteRequest}
+                      onDeleteMultipleTasks={deleteMultipleTasks}
+                      onMoveMultipleTasksStatus={moveMultipleTasksStatus}
+                      onMoveStatus={moveTaskStatus}
+                      searchTerm={searchTerm}
+                      onSearchChange={setSearchTerm}
+                      selectedCategory={selectedCategory}
+                      onSelectCategory={setSelectedCategory}
+                      statusFilter={statusFilter}
+                      onStatusChange={setStatusFilter}
+                      priorityFilter={priorityFilter}
+                      onPriorityChange={setPriorityFilter}
+                      viewMode={viewMode}
+                      onViewModeChange={handleViewModeChange}
+                      onOpenCreateModal={handleOpenCreateModal}
+                      currentUserName={activeUserName}
+                    />
+                  }
+                />
+                <Route
+                  path="/project/:projectId/calendar"
+                  element={<CalendarView tasks={visibleTasks} onUpdateTask={updateTask} />}
+                />
+                <Route
+                  path="/project/:projectId/analytics"
+                  element={<Analytics tasks={visibleTasks} />}
+                />
+                <Route
+                  path="/project/:projectId/recycle-bin"
+                  element={
+                    <RecycleBin
+                      deletedTasks={visibleDeletedTasks}
+                      onRestoreTask={restoreTask}
+                      onPermanentlyDeleteTask={permanentlyDeleteTask}
+                      onEmptyRecycleBin={emptyRecycleBin}
+                    />
+                  }
+                />
+                <Route
+                  path="/project/:projectId/members"
+                  element={
+                    <ProjectMembers
+                      project={activeProject}
+                      teamMembers={teamMembers}
+                      projectMemberIds={activeProjectMemberIds}
+                      tasks={visibleTasks}
+                      isAdmin={isAdmin}
+                      onAddMember={addMemberToProject}
+                      onRemoveMember={removeMemberFromProject}
+                    />
+                  }
+                />
+                <Route path="/dashboard" element={<Navigate to="/projects" replace />} />
             <Route
               path="/task/:id"
               element={
@@ -500,15 +636,20 @@ const [priorityFilter, setPriorityFilter] = useState('all');
             <Route
               path="/team"
               element={
-                <TeamMembers
-                  teamMembers={teamMembers}
-                  tasks={tasks}
-                  onAddMember={handleAddTeamMember}
-                  onRemoveMember={handleRemoveTeamMember}
-                  onUpdateMember={handleUpdateTeamMember}
-                  onUpdateTask={updateTask}
-                  currentUserName={activeUserName}
-                />
+                isAdmin ? (
+                  <TeamMembers
+                    teamMembers={teamMembers}
+                    registeredUsers={registeredUsers}
+                    tasks={tasks}
+                    onAddMember={handleAddTeamMember}
+                    onRemoveMember={handleRemoveTeamMember}
+                    onUpdateMember={handleUpdateTeamMember}
+                    onUpdateTask={updateTask}
+                    currentUserName={activeUserName}
+                  />
+                ) : (
+                  <Navigate to="/projects" replace />
+                )
               }
             />
             <Route path="*" element={<NotFound />} />

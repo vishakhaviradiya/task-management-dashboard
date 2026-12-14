@@ -23,7 +23,7 @@ export const TASK_CATEGORIES = [
   { id: 'research', label: 'Research', dotColor: 'bg-emerald-500' },
 ];
 
-export const TEAM_ROLES = ['Admin', 'Developer', 'Designer', 'Tester'];
+export const TEAM_ROLES = ['Developer', 'Designer', 'Tester'];
 export const CURRENT_USER_NAME = 'User';
 
 export const getAssigneeLabel = (name, currentUserName = CURRENT_USER_NAME) => {

@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+import React, { useState } from 'react';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { formatDate, formatTaskId, TASK_STATUSES } from '../utils/taskHelpers';
 import ConfirmModal from '../components/ConfirmModal';

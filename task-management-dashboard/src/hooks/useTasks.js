@@ -5,6 +5,7 @@ import { CURRENT_USER_NAME, TASK_PRIORITIES, TASK_STATUSES } from '../utils/task
 const DB_TASK_COLUMNS = [
   'id',
   'user_id',
+  'project_id',
   'title',
   'description',
   'category',
@@ -260,6 +261,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       ...newTaskData,
       id: newId,
       user_id: userId,
+      project_id: newTaskData.project_id || null,
       createdAt: new Date().toISOString().split('T')[0],
       assignees: newTaskData.assignees || ['You'],
       tags: newTaskData.tags || ['Project'],

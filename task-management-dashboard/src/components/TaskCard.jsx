@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Calendar, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, ChevronDown, Lock } from 'lucide-react';
 import { formatDate, formatTaskId, getAssigneeLabel, CURRENT_USER_NAME, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';

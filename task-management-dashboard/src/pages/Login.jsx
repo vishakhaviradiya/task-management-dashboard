@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, KeyRound, MailCheck, Sparkles } from 'lucide-react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { Link } from 'react-router-dom';
-import { signUp } from '../utils/auth';
+import { requestPasswordReset, resendSignUpOtp, signUp, verifyEmailOtp } from '../utils/auth';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login({ onLogin, onSignUpSuccess }) {
   const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
@@ -16,11 +18,45 @@ export default function Login({ onLogin, onSignUpSuccess }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [otpStep, setOtpStep] = useState(false);
+  const [forgotStep, setForgotStep] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((sec) => sec - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
+  const enterOtpStep = (targetEmail, message) => {
+    setPendingEmail(targetEmail);
+    setOtpCode('');
+    setOtpStep(true);
+    setError('');
+    setSuccessMessage(message);
+    setResendCooldown(30);
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
     setSuccessMessage('');
+
+    const cleanEmail = email.trim();
+    const validationErrors = [];
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      validationErrors.push('Wrong email. Please enter a valid email address.');
+    }
+    if (!password || password.length < 6) {
+      validationErrors.push('Wrong password. Password must be at least 6 characters long.');
+    }
+
+    if (validationErrors.length > 0) {
+      setError(validationErrors.join('\n'));
+      return;
+    }
     if (!captchaToken) {
       setError('Please complete the CAPTCHA before continuing.');
       return;
@@ -31,7 +67,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
       if (isSignUp) {
         // 1. Create account in Supabase (profile row is created automatically)
         const result = await signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           name: name.trim(),
           captchaToken,
@@ -40,19 +76,113 @@ export default function Login({ onLogin, onSignUpSuccess }) {
           if (onSignUpSuccess) {
             onSignUpSuccess(result.session);
           } else {
-            await onLogin({ email: email.trim(), password });
+            await onLogin({ email: cleanEmail, password });
           }
         } else {
-          setSuccessMessage('Account created! Please check your email to confirm your account, then log in.');
+          enterOtpStep(
+            cleanEmail,
+            `We sent a 6-digit OTP to ${cleanEmail}. Enter it below to verify your account.`
+          );
           setIsSignUp(false);
           setPassword('');
         }
       } else {
         // Standard Log In
-        await onLogin({ email: email.trim(), password, captchaToken });
+        await onLogin({ email: cleanEmail, password, captchaToken });
       }
     } catch (authError) {
-      setError(authError instanceof Error ? authError.message : 'Authentication failed. Please try again.');
+      const msg = authError instanceof Error ? authError.message : 'Authentication failed. Please try again.';
+      const lowerMsg = msg.toLowerCase();
+      if (lowerMsg.includes('email not confirmed')) {
+        enterOtpStep(
+          email.trim(),
+          `Your email ${email.trim()} is not verified yet. Enter your OTP or click Resend OTP.`
+        );
+      } else if (lowerMsg.includes('invalid login credentials')) {
+        setError('Wrong email or password. Please check your credentials and try again.');
+      } else {
+        setError(msg);
+      }
+    } finally {
+      setIsSubmitting(false);
+      setCaptchaToken('');
+      setCaptchaWidgetKey((key) => key + 1);
+    }
+  };
+
+  const handleVerifyOtp = async (event) => {
+    event.preventDefault();
+    setError('');
+    setSuccessMessage('');
+
+    const cleanOtp = otpCode.trim();
+    if (cleanOtp.length < 6) {
+      setError('Please enter the 6-digit OTP sent to your email.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const session = await verifyEmailOtp({ email: pendingEmail, token: cleanOtp });
+      if (session && onSignUpSuccess) {
+        onSignUpSuccess(session);
+      } else {
+        setOtpStep(false);
+        setOtpCode('');
+        setSuccessMessage('Email verified! You can now log in with your email and password.');
+      }
+    } catch (otpError) {
+      setError(otpError instanceof Error ? otpError.message : 'Invalid or expired OTP. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setError('');
+    setSuccessMessage('');
+    if (turnstileSiteKey && !captchaToken) {
+      setError('Please complete the CAPTCHA before resending the OTP.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await resendSignUpOtp({ email: pendingEmail, captchaToken });
+      setSuccessMessage(`A new OTP has been sent to ${pendingEmail}.`);
+      setResendCooldown(30);
+    } catch (resendError) {
+      setError(resendError instanceof Error ? resendError.message : 'Failed to resend OTP.');
+    } finally {
+      setIsSubmitting(false);
+      setCaptchaToken('');
+      setCaptchaWidgetKey((key) => key + 1);
+    }
+  };
+
+  const handleForgotSubmit = async (event) => {
+    event.preventDefault();
+    setError('');
+    setSuccessMessage('');
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      setError('Wrong email. Please enter a valid email address.');
+      return;
+    }
+    if (turnstileSiteKey && !captchaToken) {
+      setError('Please complete the CAPTCHA before continuing.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await requestPasswordReset({ email: cleanEmail, captchaToken });
+      setSuccessMessage(
+        `Password reset link sent to ${cleanEmail}. Check your inbox (and Spam folder) and click the link to set a new password.`
+      );
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : 'Failed to send reset link.');
     } finally {
       setIsSubmitting(false);
       setCaptchaToken('');
@@ -62,6 +192,9 @@ export default function Login({ onLogin, onSignUpSuccess }) {
 
   const toggleMode = () => {
     setIsSignUp((prev) => !prev);
+    setOtpStep(false);
+    setForgotStep(false);
+    setOtpCode('');
     setError('');
     setSuccessMessage('');
     setCaptchaToken('');
@@ -82,192 +215,401 @@ export default function Login({ onLogin, onSignUpSuccess }) {
         <div className="rounded-3xl border border-[#E7E5E0] bg-[#FFFDF9] p-7 shadow-xl shadow-slate-900/5 dark:border-stone-800 dark:bg-stone-900 sm:p-9">
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] text-white shadow-lg shadow-[#C86D3B]/25">
-              <Sparkles className="h-6 w-6" />
+              {otpStep ? (
+                <MailCheck className="h-6 w-6" />
+              ) : forgotStep ? (
+                <KeyRound className="h-6 w-6" />
+              ) : (
+                <Sparkles className="h-6 w-6" />
+              )}
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-                {isSignUp ? 'Create an account' : 'Welcome back'}
+                {otpStep
+                  ? 'Verify your email'
+                  : forgotStep
+                    ? 'Forgot password'
+                    : isSignUp
+                      ? 'Create an account'
+                      : 'Welcome back'}
               </h1>
               <p className="mt-0.5 text-sm text-stone-500 dark:text-stone-400">
-                {isSignUp
-                  ? 'Sign up to start organizing your tasks.'
-                  : 'Sign in to open your Organix workspace.'}
+                {otpStep
+                  ? `Enter the 6-digit code sent to ${pendingEmail}`
+                  : forgotStep
+                    ? 'Enter your email to receive a password reset link.'
+                    : isSignUp
+                      ? 'Sign up to start organizing your tasks.'
+                      : 'Sign in to open your Organix workspace.'}
               </p>
             </div>
           </div>
 
-          <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
-            {/* Full Name input (only shown in Sign Up mode) */}
-            {isSignUp && (
+          {forgotStep ? (
+            <form className="mt-8 space-y-4" onSubmit={handleForgotSubmit} noValidate>
               <div>
                 <label
-                  htmlFor="signup-name"
+                  htmlFor="forgot-email"
                   className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
                 >
-                  Full name
+                  Email address
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                  placeholder="you@example.com"
+                />
+              </div>
+
+              {turnstileSiteKey ? (
+                <div className="flex justify-center">
+                  <Turnstile
+                    key={captchaWidgetKey}
+                    siteKey={turnstileSiteKey}
+                    onSuccess={setCaptchaToken}
+                    onExpire={() => setCaptchaToken('')}
+                    onError={() => {
+                      setCaptchaToken('');
+                      setError('CAPTCHA could not be loaded. Please try again.');
+                    }}
+                  />
+                </div>
+              ) : (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  CAPTCHA is not configured. Set VITE_TURNSTILE_SITE_KEY to continue.
+                </p>
+              )}
+
+              {successMessage && (
+                <p
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  {successMessage}
+                </p>
+              )}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting || (turnstileSiteKey && !captchaToken)}
+                className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? 'Sending reset link…' : 'Send reset link'}
+              </button>
+
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotStep(false);
+                    setError('');
+                    setSuccessMessage('');
+                    setCaptchaToken('');
+                    setCaptchaWidgetKey((key) => key + 1);
+                  }}
+                  className="text-xs font-medium text-stone-500 hover:text-[#C86D3B] dark:text-stone-400 dark:hover:text-[#C86D3B]"
+                >
+                  Back to login
+                </button>
+              </div>
+            </form>
+          ) : otpStep ? (
+            <form className="mt-8 space-y-4" onSubmit={handleVerifyOtp}>
+              <div>
+                <label
+                  htmlFor="login-otp"
+                  className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
+                >
+                  6-digit OTP code
+                </label>
+                <input
+                  id="login-otp"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={8}
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\s+/g, ''))}
+                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-center font-mono text-lg tracking-[0.35em] text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                  placeholder="12345678"
+                />
+              </div>
+
+              {turnstileSiteKey && (
+                <div className="flex justify-center">
+                  <Turnstile
+                    key={captchaWidgetKey}
+                    siteKey={turnstileSiteKey}
+                    onSuccess={setCaptchaToken}
+                    onExpire={() => setCaptchaToken('')}
+                    onError={() => {
+                      setCaptchaToken('');
+                      setError('CAPTCHA could not be loaded. Please try again.');
+                    }}
+                  />
+                </div>
+              )}
+
+              {successMessage && (
+                <p
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  {successMessage}
+                </p>
+              )}
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting || otpCode.trim().length < 6}
+                className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? 'Verifying…' : 'Verify & Continue'}
+              </button>
+
+              <div className="flex items-center justify-between pt-2 text-xs">
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={isSubmitting || resendCooldown > 0}
+                  className="font-semibold text-[#C86D3B] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : 'Resend OTP'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpStep(false);
+                    setOtpCode('');
+                    setError('');
+                    setSuccessMessage('');
+                  }}
+                  className="font-medium text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
+                >
+                  Back to login
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form className="mt-8 space-y-4" onSubmit={handleSubmit} noValidate>
+              {/* Full Name input (only shown in Sign Up mode) */}
+              {isSignUp && (
+                <div>
+                  <label
+                    htmlFor="signup-name"
+                    className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
+                  >
+                    Full name
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="signup-name"
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                      placeholder="your name"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Email input */}
+              <div>
+                <label
+                  htmlFor="login-email"
+                  className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
+                >
+                  Email address
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                  placeholder="you@example.com"
+                />
+              </div>
+
+              {/* Password input */}
+              <div>
+                <label
+                  htmlFor="login-password"
+                  className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
+                >
+                  Password
                 </label>
                 <div className="relative">
                   <input
-                    id="signup-name"
-                    type="text"
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
                     required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-                    placeholder="your name"
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 pr-12 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                    placeholder={isSignUp ? 'At least 6 characters' : 'Enter your password'}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 focus:outline-none dark:hover:bg-stone-800 dark:hover:text-stone-200"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
-            )}
 
-            {/* Email input */}
-            <div>
-              <label
-                htmlFor="login-email"
-                className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
-              >
-                Email address
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-                placeholder="you@example.com"
-              />
-            </div>
+              {turnstileSiteKey ? (
+                <div className="flex justify-center">
+                  <Turnstile
+                    key={captchaWidgetKey}
+                    siteKey={turnstileSiteKey}
+                    onSuccess={setCaptchaToken}
+                    onExpire={() => setCaptchaToken('')}
+                    onError={() => {
+                      setCaptchaToken('');
+                      setError('CAPTCHA could not be loaded. Please try again.');
+                    }}
+                  />
+                </div>
+              ) : (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  CAPTCHA is not configured. Set VITE_TURNSTILE_SITE_KEY to enable sign in.
+                </p>
+              )}
 
-            {/* Password input */}
-            <div>
-              <label
-                htmlFor="login-password"
-                className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 pr-12 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-                  placeholder={isSignUp ? 'At least 6 characters' : 'Enter your password'}
-                />
+              {/* Success banner */}
+              {successMessage && (
+                <p
+                  role="status"
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  {successMessage}
+                </p>
+              )}
+
+              {/* Error banner */}
+              {error && (
+                <p
+                  role="alert"
+                  className="whitespace-pre-line rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                >
+                  {error}
+                </p>
+          )}
+
+          {/* Side-by-side Sign in & Sign up buttons */}
+          <div className="grid grid-cols-2 gap-3">
+            {isSignUp ? (
+              <>
                 <button
                   type="button"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 focus:outline-none dark:hover:bg-stone-800 dark:hover:text-stone-200"
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={toggleMode}
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-4 py-3 text-sm font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:text-[#C86D3B]"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  Sign in
                 </button>
-              </div>
-            </div>
-
-            {turnstileSiteKey ? (
-              <div className="flex justify-center">
-                <Turnstile
-                  key={captchaWidgetKey}
-                  siteKey={turnstileSiteKey}
-                  onSuccess={setCaptchaToken}
-                  onExpire={() => setCaptchaToken('')}
-                  onError={() => {
-                    setCaptchaToken('');
-                    setError('CAPTCHA could not be loaded. Please try again.');
-                  }}
-                />
-              </div>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
+                  className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting ? 'Signing up…' : 'Sign up'}
+                </button>
+              </>
             ) : (
-              <p
-                role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
-              >
-                CAPTCHA is not configured. Set VITE_TURNSTILE_SITE_KEY to enable sign in.
-              </p>
+              <>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
+                  className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting ? 'Signing in…' : 'Sign in'}
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleMode}
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-4 py-3 text-sm font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:text-[#C86D3B]"
+                >
+                  Sign up
+                </button>
+              </>
             )}
-
-            {/* Success banner */}
-            {successMessage && (
-              <p
-                role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-              >
-                {successMessage}
-              </p>
-            )}
-
-            {/* Error banner */}
-            {error && (
-              <p
-                role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
-              >
-                {error}
-              </p>
-            )}
-
-            {/* Submit button */}
-            <button
-              type="submit"
-              disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
-              className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting
-                ? isSignUp
-                  ? 'Creating account…'
-                  : 'Signing in…'
-                : isSignUp
-                ? 'Create account'
-                : 'Log in'}
-            </button>
-          </form>
-
-          {/* Toggle between Sign In and Sign Up */}
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={toggleMode}
-              className="text-sm font-medium text-stone-600 hover:text-[#C86D3B] dark:text-stone-400 dark:hover:text-[#C86D3B]"
-            >
-              {isSignUp ? (
-                <>
-                  Already have an account?{' '}
-                  <span className="font-semibold text-[#C86D3B] underline underline-offset-4">
-                    Sign in
-                  </span>
-                </>
-              ) : (
-                <>
-                  Don't have an account?{' '}
-                  <span className="font-semibold text-[#C86D3B] underline underline-offset-4">
-                    Create one
-                  </span>
-                </>
-              )}
-            </button>
           </div>
-        </div>
-      </section>
 
-      {/* Decorative illustration */}
-      <aside
-        aria-hidden="true"
-        className="pointer-events-none fixed bottom-0 right-4 z-0 hidden select-none lg:block lg:w-72 xl:right-8 xl:w-84 2xl:right-16 2xl:w-96"
-      >
-        <img
-          src="/login-illustration.png"
-          alt=""
-          className="h-auto w-full object-contain drop-shadow-sm transition-opacity dark:opacity-85"
-          loading="lazy"
-        />
-      </aside>
-    </main>
+          {!isSignUp && (
+            <div className="pt-1 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotStep(true);
+                  setError('');
+                  setSuccessMessage('');
+                  setCaptchaToken('');
+                  setCaptchaWidgetKey((key) => key + 1);
+                }}
+                className="text-sm font-semibold text-[#C86D3B] hover:underline underline-offset-4"
+              >
+                Forgot password?
+              </button>
+            </div>
+          )}
+        </form>
+          )}
+      </div>
+    </section>
+
+      {/* Decorative illustration */ }
+  <aside
+    aria-hidden="true"
+    className="pointer-events-none fixed bottom-0 right-4 z-0 hidden select-none lg:block lg:w-72 xl:right-8 xl:w-84 2xl:right-16 2xl:w-96"
+  >
+    <img
+      src="/login-illustration.png"
+      alt=""
+      className="h-auto w-full object-contain drop-shadow-sm transition-opacity dark:opacity-85"
+      loading="lazy"
+    />
+  </aside>
+    </main >
   );
 }

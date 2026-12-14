@@ -14,7 +14,7 @@ async function syncUserProfile(authUser, { updateLoginTimestamp = false } = {}) 
     id: authUser.id,
     name: getFallbackName(authUser),
     email: authUser.email,
-    role: 'Admin',
+    role: 'Member',
     theme: 'light',
     view_mode: 'board',
   };
@@ -81,7 +81,7 @@ function buildSession(supabaseSession, profile) {
       id: supabaseSession.user.id,
       name: profile?.name || getFallbackName(supabaseSession.user),
       email: profile?.email || supabaseSession.user.email,
-      role: profile?.role || 'Admin',
+      role: profile?.role || 'Member',
       theme: profile?.theme === 'dark' ? 'dark' : 'light',
       viewMode: profile?.view_mode === 'list' ? 'list' : 'board',
     },
@@ -104,25 +104,71 @@ export function subscribeToAuthChanges(callback) {
     data: { subscription },
   } = supabase.auth.onAuthStateChange(async (_event, supabaseSession) => {
     if (!supabaseSession?.user) {
-      callback(null);
+      callback(null, _event);
       return;
     }
     const profile = await syncUserProfile(supabaseSession.user);
-    callback(buildSession(supabaseSession, profile));
+    callback(buildSession(supabaseSession, profile), _event);
   });
 
   return () => subscription.unsubscribe();
 }
 
+// Helper: check whether an email exists via RPC (or public.profiles if readable)
+export async function lookupRegisteredEmail(email) {
+  try {
+    const cleanEmail = email.trim();
+
+    // 1. Prefer SECURITY DEFINER RPC `check_email_exists(user_email text)` if configured in Supabase
+    const { data: rpcExists, error: rpcErr } = await supabase.rpc('check_email_exists', {
+      user_email: cleanEmail,
+    });
+    if (!rpcErr && typeof rpcExists === 'boolean') {
+      return rpcExists;
+    }
+
+    // 2. Fallback to public.profiles when anon SELECT is allowed
+    const [{ data: match, error: matchErr }, { count: totalCount, error: countErr }] =
+      await Promise.all([
+        supabase
+          .from('profiles')
+          .select('id')
+          .ilike('email', cleanEmail)
+          .maybeSingle(),
+        supabase
+          .from('profiles')
+          .select('id', { count: 'exact', head: true }),
+      ]);
+
+    if (matchErr || countErr) return null;
+    if (match) return true;
+    if ((totalCount ?? 0) > 0) return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 // 3. Sign In with Supabase and sync profile in database
 export async function signIn({ email, password, captchaToken }) {
+  const cleanEmail = email.trim();
   const { data, error } = await supabase.auth.signInWithPassword({
-    email: email.trim(),
+    email: cleanEmail,
     password,
     options: { captchaToken },
   });
 
   if (error) {
+    if (error.message?.toLowerCase().includes('invalid login credentials')) {
+      const emailExists = await lookupRegisteredEmail(cleanEmail);
+      if (emailExists === true) {
+        throw new Error('Wrong password. Please enter the correct password.');
+      }
+      if (emailExists === false) {
+        throw new Error('Wrong email. No account found with this email address.');
+      }
+      throw new Error('Wrong email or password. Please check your credentials and try again.');
+    }
     throw new Error(error.message);
   }
 
@@ -164,6 +210,39 @@ export async function signUp({ email, password, name, captchaToken }) {
   };
 }
 
+// 4b. Verify 6-digit Email OTP after Sign Up
+export async function verifyEmailOtp({ email, token }) {
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: token.trim(),
+    type: 'signup',
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  if (data?.session && data?.user) {
+    const profile = await syncUserProfile(data.user, { updateLoginTimestamp: true });
+    return buildSession(data.session, profile);
+  }
+
+  return null;
+}
+
+// 4c. Resend Sign Up Email OTP
+export async function resendSignUpOtp({ email, captchaToken }) {
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+    options: { captchaToken },
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
 // 5. Update user preference columns (theme, view_mode) in Supabase public.profiles
 export async function updateUserPreference(userId, updates) {
   if (!userId || !updates || Object.keys(updates).length === 0) return;
@@ -177,7 +256,37 @@ export async function updateUserPreference(userId, updates) {
   }
 }
 
-// 6. Sign Out from Supabase
+// 6. Send password reset email link
+export async function requestPasswordReset({ email, captchaToken }) {
+  const cleanEmail = email.trim();
+  const emailExists = await lookupRegisteredEmail(cleanEmail);
+  if (emailExists === false) {
+    throw new Error('Wrong email. No account found with this email address.');
+  }
+
+  const redirectTo = `${window.location.origin}/reset-password`;
+  const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+    redirectTo,
+    captchaToken,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+// 7. Set a new password for the currently recovering/authenticated user
+export async function updateUserPassword(newPassword) {
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+// 8. Sign Out from Supabase
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
   if (error) {

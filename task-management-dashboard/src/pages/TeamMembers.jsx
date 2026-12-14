@@ -18,6 +18,7 @@ import {
 
 export default function TeamMembers({
   teamMembers = [],
+  registeredUsers = [],
   tasks = [],
   onAddMember,
   onRemoveMember,
@@ -26,13 +27,14 @@ export default function TeamMembers({
   currentUserName = CURRENT_USER_NAME,
 }) {
   const activeUserLabel = currentUserName || CURRENT_USER_NAME;
-  const [name, setName] = useState('');
+  const [selectedUserEmail, setSelectedUserEmail] = useState('');
   const [role, setRole] = useState('Developer');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [selectedAssignees, setSelectedAssignees] = useState([]);
   const [isTaskPickerOpen, setIsTaskPickerOpen] = useState(false);
   const [formError, setFormError] = useState('');
+  const [isAddingMember, setIsAddingMember] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState(null);
   const [avatarError, setAvatarError] = useState('');
   const taskPickerRef = useRef(null);
@@ -103,27 +105,56 @@ export default function TeamMembers({
     };
   }, [isTaskPickerOpen]);
 
-  const handleAddMember = (event) => {
+  const addedEmailsSet = useMemo(() => {
+    const set = new Set();
+    (teamMembers || []).forEach((m) => {
+      if (m?.email) set.add(String(m.email).trim().toLowerCase());
+    });
+    return set;
+  }, [teamMembers]);
+
+  const pendingUserCount = useMemo(
+    () =>
+      (registeredUsers || []).filter(
+        (u) => u?.email && !addedEmailsSet.has(u.email.toLowerCase())
+      ).length,
+    [registeredUsers, addedEmailsSet]
+  );
+
+  const handleAddMember = async (event) => {
     event.preventDefault();
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      setFormError('Please enter a team member name.');
+    const cleanEmail = selectedUserEmail.trim().toLowerCase();
+    const selectedUser = (registeredUsers || []).find(
+      (u) => u.email.toLowerCase() === cleanEmail
+    );
+
+    if (!selectedUser) {
+      setFormError('Please select a registered user from the dropdown.');
       return;
     }
-    if (teamMembers.some((member) => member.name.toLowerCase() === trimmedName.toLowerCase())) {
-      setFormError('A team member with this name already exists.');
+    if (addedEmailsSet.has(cleanEmail)) {
+      setFormError('This user is already added as a team member.');
       return;
     }
 
-    const added = onAddMember({
-      id: `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      name: trimmedName,
-      role,
-    });
-    if (added) {
-      setName('');
-      setRole('Developer');
-      setFormError('');
+    setFormError('');
+    setIsAddingMember(true);
+    try {
+      const result = await onAddMember({
+        id: `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: selectedUser.name,
+        email: selectedUser.email,
+        role,
+      });
+      if (result === true || result?.ok) {
+        setSelectedUserEmail('');
+        setRole('Developer');
+        setFormError('');
+      } else if (result?.error) {
+        setFormError(result.error);
+      }
+    } finally {
+      setIsAddingMember(false);
     }
   };
 
@@ -239,14 +270,42 @@ export default function TeamMembers({
             </p>
           </div>
 
-          <form onSubmit={handleAddMember} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_180px_auto]">
-            <input
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Member name"
-              aria-label="Team member name"
-              className="min-w-0 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 text-sm text-stone-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:focus:ring-indigo-950"
-            />
+          <form onSubmit={handleAddMember} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_150px_auto]">
+            <div className="relative min-w-0">
+              <select
+                value={selectedUserEmail}
+                onChange={(event) => {
+                  setSelectedUserEmail(event.target.value);
+                  if (formError) setFormError('');
+                }}
+                aria-label="Select registered user"
+                className="w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 pr-9 text-sm text-stone-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100 dark:focus:ring-indigo-950"
+              >
+                <option value="">
+                  {registeredUsers.length === 0
+                    ? 'No registered users found'
+                    : `Select user (${pendingUserCount} pending)`}
+                </option>
+                {registeredUsers.map((u) => {
+                  const isAlreadyAdded = addedEmailsSet.has(u.email.toLowerCase());
+                  return (
+                    <option
+                      key={u.id}
+                      value={u.email}
+                      disabled={isAlreadyAdded}
+                      className={
+                        isAlreadyAdded
+                          ? 'text-stone-400 dark:text-stone-500'
+                          : 'text-stone-900 dark:text-stone-100'
+                      }
+                    >
+                      {u.name} ({u.email}){isAlreadyAdded ? ' — Added' : ''}
+                    </option>
+                  );
+                })}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+            </div>
             <div className="relative min-w-0">
               <select
                 value={role}
@@ -260,10 +319,11 @@ export default function TeamMembers({
             </div>
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C86D3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B45D2E]"
+              disabled={isAddingMember}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C86D3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Add
+              {isAddingMember ? 'Checking…' : 'Add'}
             </button>
           </form>
           {formError && <p className="mt-2 text-xs font-medium text-rose-600">{formError}</p>}
@@ -332,6 +392,11 @@ export default function TeamMembers({
                           </span>
                         )}
                       </div>
+                      {member.email && (
+                        <p className="truncate text-[11px] text-stone-500 dark:text-stone-400">
+                          {member.email}
+                        </p>
+                      )}
 
                       {/* Performance Progress Bar */}
                       <div className="mt-1.5 w-full max-w-xs">

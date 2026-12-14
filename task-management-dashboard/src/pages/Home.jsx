@@ -23,7 +23,7 @@ export default function Home() {
           to="/login"
           className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-2.5 text-sm font-semibold text-stone-700 transition hover:border-indigo-200 hover:text-[#C86D3B] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:border-[#C86D3B] dark:hover:text-indigo-400"
         >
-          Log in
+          Sign in
         </Link>
       </header>
 
@@ -43,18 +43,7 @@ export default function Home() {
             Plan tasks, follow progress, and keep your team moving forward—all in one calm,
             organized workspace.
           </p>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#C86D3B] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E]"
-            >
-              Open your workspace
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <span className="text-sm text-stone-500 dark:text-stone-400">
-              Sign in to continue to your dashboard
-            </span>
-          </div>
+
           <ul className="mt-10 space-y-3">
             {highlights.map((highlight) => (
               <li key={highlight} className="flex items-center gap-3 text-sm text-stone-600 dark:text-stone-300">
