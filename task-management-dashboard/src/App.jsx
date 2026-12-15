@@ -268,6 +268,24 @@ export default function App() {
     ? teamMembers.filter((m) => activeProjectMemberIds.includes(m.id))
     : teamMembers;
 
+  const routeTaskMatch = location.pathname.match(/^\/task\/([^/]+)/);
+  const routeTaskId = routeTaskMatch ? decodeURIComponent(routeTaskMatch[1]) : null;
+  const routeTask = routeTaskId
+    ? tasks.find(
+        (t) =>
+          String(t.id).toLowerCase() === routeTaskId.toLowerCase() ||
+          String(t.id).toLowerCase() === `task-${routeTaskId.toLowerCase()}`
+      ) || null
+    : null;
+  const routeTaskProjectId = routeTask?.project_id || null;
+  const routeTaskTeamMembers = routeTaskProjectId
+    ? teamMembers.filter((m) =>
+        projectMembers.some(
+          (pm) => pm.projectId === routeTaskProjectId && pm.memberId === m.id
+        )
+      )
+    : teamMembers;
+
   const handleAddProjectMember = useCallback(
     async ({ projectId, user }) => {
       if (!projectId || !user?.email) return false;
@@ -605,7 +623,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddComment={addComment}
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
-                  teamMembers={teamMembers}
+                  teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
@@ -617,7 +635,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                 <AddSubtask
                   tasks={tasks}
                   onAddSubtask={addSubtask}
-                  teamMembers={teamMembers}
+                  teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
@@ -634,7 +652,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddSubtaskComment={addSubtaskComment}
                   onUpdateSubtaskComment={updateSubtaskComment}
                   onDeleteSubtaskComment={deleteSubtaskComment}
-                  teamMembers={teamMembers}
+                  teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
@@ -676,7 +694,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddComment={addComment}
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
-                  teamMembers={teamMembers}
+                  teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
                   autoEdit={true}

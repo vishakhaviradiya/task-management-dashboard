@@ -266,7 +266,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       user_id: userId,
       project_id: newTaskData.project_id || null,
       createdAt: new Date().toISOString().split('T')[0],
-      assignees: newTaskData.assignees || ['You'],
+      assignees: Array.isArray(newTaskData.assignees) ? newTaskData.assignees : [],
       tags: newTaskData.tags || ['Project'],
       subtasks: Array.isArray(newTaskData.subtasks) ? newTaskData.subtasks : [],
       comments: Array.isArray(newTaskData.comments) ? newTaskData.comments : [],
@@ -804,10 +804,10 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       (prevTasks || []).map((task) => (
         Array.isArray(task.assignees) && task.assignees.includes(memberName)
           ? {
-              ...task,
-              assignees: task.assignees.filter((assignee) => assignee !== memberName),
-              updatedAt,
-            }
+            ...task,
+            assignees: task.assignees.filter((assignee) => assignee !== memberName),
+            updatedAt,
+          }
           : task
       ))
     );

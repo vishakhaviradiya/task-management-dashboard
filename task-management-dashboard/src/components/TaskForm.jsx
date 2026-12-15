@@ -37,7 +37,7 @@ export default function TaskForm({
     priority: 'medium',
     status: 'todo',
     dueDate: '',
-    assignees: ['You'],
+    assignees: [],
   });
 
   const isDoneTask = isEditing && initialData?.status === 'done' && formData.status === 'done';
@@ -45,9 +45,13 @@ export default function TaskForm({
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
 
-  // Reset or pre-fill form when modal opens or initialData changes
+  const initialId = initialData?.id || null;
+  const initialStatus = initialData?.status || 'todo';
+
+  // Reset or pre-fill form ONLY when modal opens or the edited task changes
   useEffect(() => {
-    if (initialData) {
+    if (!isOpen) return;
+    if (initialId && initialData) {
       setFormData({
         title: initialData.title || '',
         description: initialData.description || '',
@@ -57,7 +61,7 @@ export default function TaskForm({
         dueDate: initialData.dueDate || '',
         assignees: Array.isArray(initialData.assignees)
           ? initialData.assignees.slice(0, 1)
-          : ['You'],
+          : [],
       });
     } else {
       setFormData({
@@ -65,14 +69,15 @@ export default function TaskForm({
         description: '',
         category: 'design',
         priority: 'medium',
-        status: 'todo',
+        status: initialStatus,
         dueDate: new Date().toISOString().split('T')[0],
-        assignees: ['You'],
+        assignees: [],
       });
     }
     setErrors({});
     setTouched({});
-  }, [initialData, isOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialId, initialStatus]);
 
   if (!isOpen) return null;
 
@@ -176,11 +181,10 @@ export default function TaskForm({
               onChange={handleChange}
               onBlur={handleBlur}
               placeholder="What needs to be done?"
-              className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 ${
-                errors.title && touched.title
+              className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 ${errors.title && touched.title
                   ? 'border-rose-300 ring-rose-200 dark:border-rose-700 dark:ring-rose-950'
                   : 'border-[#E7E5E0] dark:border-stone-700 focus:border-[#C86D3B] focus:ring-indigo-200 dark:focus:ring-indigo-950'
-              }`}
+                }`}
             />
             {errors.title && touched.title && (
               <p className="mt-1 flex items-center gap-1 text-xs text-rose-500 font-medium">
@@ -220,9 +224,8 @@ export default function TaskForm({
                   disabled={isDoneTask}
                   value={formData.assignees[0] || ''}
                   onChange={(event) => handleAssigneeChange(event.target.value)}
-                  className={`w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 pr-9 text-sm font-medium text-stone-900 transition focus:border-[#C86D3B] focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100 dark:focus:ring-indigo-950 ${
-                    isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                  }`}
+                  className={`w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 pr-9 text-sm font-medium text-stone-900 transition focus:border-[#C86D3B] focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100 dark:focus:ring-indigo-950 ${isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                    }`}
                 >
                   <option value="">Unassigned</option>
                   {teamMembers.map((member) => (
@@ -248,9 +251,8 @@ export default function TaskForm({
                   disabled={isDoneTask}
                   value={formData.category}
                   onChange={handleChange}
-                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${
-                    isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                  }`}
+                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                    }`}
                 >
                   {TASK_CATEGORIES.map((cat) => (
                     <option key={cat.id} value={cat.id}>
@@ -272,9 +274,8 @@ export default function TaskForm({
                   disabled={isDoneTask}
                   value={formData.priority}
                   onChange={handleChange}
-                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${
-                    isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                  }`}
+                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                    }`}
                 >
                   {TASK_PRIORITIES.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -322,13 +323,11 @@ export default function TaskForm({
                   value={formData.dueDate}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 ${
-                    isDoneTask ? 'cursor-not-allowed opacity-70' : ''
-                  } ${
-                    errors.dueDate && touched.dueDate
+                  className={`w-full px-4 py-2.5 rounded-xl border text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 ${isDoneTask ? 'cursor-not-allowed opacity-70' : ''
+                    } ${errors.dueDate && touched.dueDate
                       ? 'border-rose-300 ring-rose-200 dark:border-rose-700 dark:ring-rose-950'
                       : 'border-[#E7E5E0] dark:border-stone-700 focus:border-[#C86D3B] focus:ring-indigo-200 dark:focus:ring-indigo-950'
-                  }`}
+                    }`}
                 />
               </div>
               {errors.dueDate && touched.dueDate && (

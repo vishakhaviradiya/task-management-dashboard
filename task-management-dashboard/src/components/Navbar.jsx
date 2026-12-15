@@ -9,7 +9,6 @@ import {
   Info,
   CheckCheck,
   X,
-  History,
   LogOut,
 } from 'lucide-react';
 import SearchBar from './SearchBar';
@@ -33,7 +32,6 @@ export default function Navbar({
   isDarkMode,
   onToggleTheme,
   onToggleSidebar,
-  onOpenActivity,
   notifications = [],
   onClearNotifications,
   onMarkAllNotificationsRead,
@@ -109,18 +107,6 @@ export default function Navbar({
 
         {/* Right: Actions */}
         <div className="flex items-center gap-2.5">
-          {/* Activity Drawer Toggle Button */}
-          {onOpenActivity && (
-            <button
-              onClick={onOpenActivity}
-              className="p-2 rounded-xl text-stone-600 hover:text-[#C86D3B] dark:text-stone-400 dark:hover:text-amber-400 hover:bg-[#EFECE6] dark:hover:bg-stone-800 transition"
-              title="View Activity History"
-              aria-label="Activity history"
-            >
-              <History className="w-4 h-4" />
-            </button>
-          )}
-
           {/* Dark / Light Theme Toggle */}
           <button
             onClick={onToggleTheme}

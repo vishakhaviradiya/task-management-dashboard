@@ -201,7 +201,7 @@ export default function AddSubtask({
                 >
                   {TASK_PRIORITIES.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.label} Priority
+                      {p.label}
                     </option>
                   ))}
                 </select>
