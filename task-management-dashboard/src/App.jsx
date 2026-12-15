@@ -20,7 +20,6 @@ import ResetPassword from './pages/ResetPassword';
 import Projects from './pages/Projects';
 import ProjectMembers from './pages/ProjectMembers';
 import useTasks from './hooks/useTasks';
-import useTeamMembers from './hooks/useTeamMembers';
 import useProjects from './hooks/useProjects';
 import useNotifications from './hooks/useNotifications';
 import { getCurrentSession, subscribeToAuthChanges, signIn, signOut, updateUserPreference } from './utils/auth';
@@ -185,7 +184,7 @@ export default function App() {
     addComment,
     deleteComment,
     updateComment,
-    unassignTasksFromMember,
+    unassignTasksFromMember: _unassignTasksFromMember,
     recordActivity,
   } = useTasks(showNotification, activeUserName, authSession?.user?.id);
 
@@ -208,19 +207,9 @@ export default function App() {
   }, [authSession?.user?.id, tasks, isTasksLoading, areNotificationsLoaded, showNotification]);
 
   const {
-    teamMembers,
-    registeredUsers,
-    addMember: handleAddTeamMember,
-  } = useTeamMembers({
-    userId: authSession?.user?.id,
-    onNotify: showNotification,
-    recordActivity,
-    unassignTasksFromMember,
-  });
-
-  const {
     projects,
     projectMembers,
+    registeredUsers,
     isProjectsLoading,
     addProject,
     deleteProject,
@@ -233,17 +222,12 @@ export default function App() {
   });
 
   const isAdmin = String(authSession?.user?.role || '').toLowerCase() === 'admin';
-  const currentUserEmail = (authSession?.user?.email || '').trim().toLowerCase();
-  const currentMemberIds = new Set(
-    teamMembers
-      .filter((m) => m.email && m.email.trim().toLowerCase() === currentUserEmail)
-      .map((m) => m.id)
-  );
+  const currentUserId = authSession?.user?.id || null;
   const accessibleProjects = isAdmin
     ? projects
     : projects.filter((p) =>
         projectMembers.some(
-          (pm) => pm.projectId === p.id && currentMemberIds.has(pm.memberId)
+          (pm) => pm.projectId === p.id && pm.userId === currentUserId
         )
       );
 
@@ -259,14 +243,14 @@ export default function App() {
   const visibleDeletedTasks = activeProjectId
     ? deletedTasks.filter((t) => t.project_id === activeProjectId)
     : deletedTasks;
-  const activeProjectMemberIds = activeProjectId
+  const activeProjectMemberUserIds = activeProjectId
     ? projectMembers
         .filter((pm) => pm.projectId === activeProjectId)
-        .map((pm) => pm.memberId)
+        .map((pm) => pm.userId)
     : [];
   const activeProjectTeamMembers = activeProjectId
-    ? teamMembers.filter((m) => activeProjectMemberIds.includes(m.id))
-    : teamMembers;
+    ? registeredUsers.filter((u) => activeProjectMemberUserIds.includes(u.id))
+    : registeredUsers;
 
   const routeTaskMatch = location.pathname.match(/^\/task\/([^/]+)/);
   const routeTaskId = routeTaskMatch ? decodeURIComponent(routeTaskMatch[1]) : null;
@@ -279,42 +263,21 @@ export default function App() {
     : null;
   const routeTaskProjectId = routeTask?.project_id || null;
   const routeTaskTeamMembers = routeTaskProjectId
-    ? teamMembers.filter((m) =>
+    ? registeredUsers.filter((u) =>
         projectMembers.some(
-          (pm) => pm.projectId === routeTaskProjectId && pm.memberId === m.id
+          (pm) => pm.projectId === routeTaskProjectId && pm.userId === u.id
         )
       )
-    : teamMembers;
+    : registeredUsers;
 
   const handleAddProjectMember = useCallback(
-    async ({ projectId, user }) => {
-      if (!projectId || !user?.email) return false;
-      const cleanEmail = String(user.email).trim().toLowerCase();
-      const existingMember = teamMembers.find(
-        (m) => m.email && m.email.trim().toLowerCase() === cleanEmail
-      );
-
-      let memberId = existingMember?.id;
-      if (!memberId) {
-        memberId = `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const result = await handleAddTeamMember({
-          id: memberId,
-          name: user.name || cleanEmail.split('@')[0],
-          email: cleanEmail,
-          role: user.role === 'Admin' ? 'Admin' : 'Developer',
-        });
-        if (result !== true && !result?.ok) {
-          return false;
-        }
-      }
-
-      return addMemberToProject({
+    async ({ projectId, user }) =>
+      addMemberToProject({
         projectId,
-        memberId,
-        memberName: existingMember?.name || user.name || cleanEmail.split('@')[0],
-      });
-    },
-    [teamMembers, handleAddTeamMember, addMemberToProject]
+        user,
+        assignedBy: activeUserName,
+      }),
+    [addMemberToProject, activeUserName]
   );
 
   // Global search & category filter lifted up to App/Navbar
@@ -474,7 +437,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         priorityFilter={priorityFilter}       
         onPriorityChange={setPriorityFilter}
         deletedTaskCount={visibleDeletedTasks.length}
-        teamMemberCount={activeProjectId ? activeProjectMemberIds.length : teamMembers.length}
+        teamMemberCount={activeProjectId ? activeProjectMemberUserIds.length : registeredUsers.length}
         activeProject={activeProject}
       />
 
@@ -593,8 +556,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                       <ProjectMembers
                         project={activeProject}
                         registeredUsers={registeredUsers}
-                        teamMembers={teamMembers}
-                        projectMemberIds={activeProjectMemberIds}
+                        projectMemberUserIds={activeProjectMemberUserIds}
                         tasks={visibleTasks}
                         isAdmin={isAdmin}
                         onAddMember={handleAddProjectMember}

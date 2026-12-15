@@ -12,16 +12,26 @@ const normalizeProjectFromDb = (row) => ({
 const normalizeProjectMemberFromDb = (row) => ({
   id: row.id,
   projectId: row.project_id,
-  memberId: row.member_id,
+  userId: row.user_id,
   createdAt: row.created_at || new Date().toISOString(),
 });
 
+const normalizeUserFromDb = (u) => ({
+  id: u.id,
+  name: u.name || String(u.email || '').split('@')[0] || 'User',
+  email: u.email ? String(u.email).trim().toLowerCase() : '',
+  role: u.role || 'Member',
+  avatarUrl: u.avatar_url || null,
+});
+
 /**
- * Custom hook for Projects & per-project members backed by Supabase.
+ * Custom hook for Projects, per-project members (`project_members.user_id -> profiles.id`),
+ * and registered users backed by Supabase.
  */
 export function useProjects({ userId = null, onNotify, recordActivity }) {
   const [projects, setProjects] = useState([]);
   const [projectMembers, setProjectMembers] = useState([]);
+  const [registeredUsers, setRegisteredUsers] = useState([]);
   const [isProjectsLoading, setIsProjectsLoading] = useState(Boolean(userId));
 
   const fetchProjects = useCallback(async () => {
@@ -76,10 +86,42 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
     }
   }, [userId]);
 
+  const fetchRegisteredUsers = useCallback(async () => {
+    if (!userId) {
+      setRegisteredUsers([]);
+      return;
+    }
+
+    try {
+      // 1. Prefer SECURITY DEFINER RPC `get_registered_users()` (returns all auth.users for Admins)
+      const { data: rpcData, error: rpcError } = await supabase.rpc('get_registered_users');
+      if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
+        setRegisteredUsers(rpcData.filter((u) => u?.id && u?.email).map(normalizeUserFromDb));
+        return;
+      }
+
+      // 2. Fallback to public.profiles (needed for non-Admin members or when RPC returns empty)
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, name, email, role')
+        .order('name', { ascending: true });
+
+      if (error) {
+        console.warn('Supabase fetch profiles skipped:', error.message);
+        return;
+      }
+
+      setRegisteredUsers((data || []).filter((u) => u?.id && u?.email).map(normalizeUserFromDb));
+    } catch (err) {
+      console.warn('Unexpected error loading registered users:', err);
+    }
+  }, [userId]);
+
   useEffect(() => {
     fetchProjects();
     fetchProjectMembers();
-  }, [fetchProjects, fetchProjectMembers]);
+    fetchRegisteredUsers();
+  }, [fetchProjects, fetchProjectMembers, fetchRegisteredUsers]);
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -106,12 +148,19 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
           });
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'profiles' },
+        () => {
+          fetchRegisteredUsers();
+        }
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [userId]);
+  }, [userId, fetchRegisteredUsers]);
 
   const addProject = useCallback(
     async ({ name, description = '' }) => {
@@ -175,21 +224,21 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
   );
 
   const addMemberToProject = useCallback(
-    async ({ projectId, memberId, memberName }) => {
-      if (!projectId || !memberId) return false;
+    async ({ projectId, user, assignedBy = 'Admin' }) => {
+      if (!projectId || !user?.id) return false;
       if (
         projectMembers.some(
-          (pm) => pm.projectId === projectId && pm.memberId === memberId
+          (pm) => pm.projectId === projectId && pm.userId === user.id
         )
       ) {
-        onNotify?.('info', 'Already Added', `${memberName || 'Member'} is already in this project.`);
+        onNotify?.('info', 'Already Added', `${user.name || 'User'} is already in this project.`);
         return false;
       }
 
       const newRow = {
         id: `pm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         project_id: projectId,
-        member_id: memberId,
+        user_id: user.id,
       };
 
       setProjectMembers((prev) => [...prev, normalizeProjectMemberFromDb(newRow)]);
@@ -205,17 +254,45 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
       }
 
       const projectName = projects.find((p) => p.id === projectId)?.name || 'project';
-      recordActivity?.('project_member_added', memberName || 'Member', `added to ${projectName}`);
-      onNotify?.('success', 'Member Added', `${memberName || 'Member'} added to ${projectName}.`);
+      const memberName = user.name || String(user.email || '').split('@')[0] || 'Member';
+      const memberEmail = user.email ? String(user.email).trim().toLowerCase() : '';
+      recordActivity?.('project_member_added', memberName, `added to ${projectName}`);
+      onNotify?.('success', 'Member Added', `${memberName} added to ${projectName}.`);
+
+      // Send server-side email via Supabase Edge Function
+      if (userId && memberEmail) {
+        supabase.functions
+          .invoke('bright-worker', {
+            body: {
+              to: memberEmail,
+              memberName,
+              projectName,
+              assignedBy,
+              appUrl: `${window.location.origin}/project/${projectId}`,
+            },
+          })
+          .then(({ data, error }) => {
+            if (error) {
+              console.error('Project email error:', error);
+              onNotify?.('error', 'Email Not Sent', error.message || 'Could not send project email.');
+            } else {
+              console.log('Project email sent:', data);
+            }
+          })
+          .catch((err) => {
+            console.error('Project email exception:', err);
+          });
+      }
+
       return true;
     },
     [projectMembers, projects, userId, onNotify, recordActivity, fetchProjectMembers]
   );
 
   const removeMemberFromProject = useCallback(
-    async ({ projectId, memberId, memberName }) => {
+    async ({ projectId, memberUserId, memberName }) => {
       const target = projectMembers.find(
-        (pm) => pm.projectId === projectId && pm.memberId === memberId
+        (pm) => pm.projectId === projectId && pm.userId === memberUserId
       );
       if (!target) return;
 
@@ -244,6 +321,7 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
   return {
     projects,
     projectMembers,
+    registeredUsers,
     isProjectsLoading,
     addProject,
     deleteProject,

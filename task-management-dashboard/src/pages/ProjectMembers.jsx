@@ -5,53 +5,38 @@ import ConfirmModal from '../components/ConfirmModal';
 export default function ProjectMembers({
   project = null,
   registeredUsers = [],
-  teamMembers = [],
-  projectMemberIds = [],
+  projectMemberUserIds = [],
   tasks = [],
   isAdmin = false,
   onAddMember,
   onRemoveMember,
 }) {
-  const [selectedUserEmail, setSelectedUserEmail] = useState('');
+  const [selectedUserId, setSelectedUserId] = useState('');
   const [formError, setFormError] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState(null);
 
-  const memberIdSet = useMemo(() => new Set(projectMemberIds), [projectMemberIds]);
+  const memberUserIdSet = useMemo(() => new Set(projectMemberUserIds), [projectMemberUserIds]);
 
   const currentMembers = useMemo(
-    () => (teamMembers || []).filter((m) => memberIdSet.has(m.id)),
-    [teamMembers, memberIdSet]
+    () => (registeredUsers || []).filter((u) => memberUserIdSet.has(u.id)),
+    [registeredUsers, memberUserIdSet]
   );
 
-  const addedEmailSet = useMemo(() => {
-    const set = new Set();
-    currentMembers.forEach((m) => {
-      if (m.email) set.add(String(m.email).trim().toLowerCase());
-    });
-    return set;
-  }, [currentMembers]);
-
   const availableCount = useMemo(
-    () =>
-      (registeredUsers || []).filter(
-        (u) => u?.email && !addedEmailSet.has(u.email.toLowerCase())
-      ).length,
-    [registeredUsers, addedEmailSet]
+    () => (registeredUsers || []).filter((u) => !memberUserIdSet.has(u.id)).length,
+    [registeredUsers, memberUserIdSet]
   );
 
   const handleAdd = async (event) => {
     event.preventDefault();
     if (!project?.id) return;
-    const cleanEmail = selectedUserEmail.trim().toLowerCase();
-    const targetUser = (registeredUsers || []).find(
-      (u) => u?.email && u.email.toLowerCase() === cleanEmail
-    );
+    const targetUser = (registeredUsers || []).find((u) => u.id === selectedUserId);
     if (!targetUser) {
       setFormError('Please select a registered user from the dropdown.');
       return;
     }
-    if (addedEmailSet.has(cleanEmail)) {
+    if (memberUserIdSet.has(targetUser.id)) {
       setFormError('This user is already in this project.');
       return;
     }
@@ -64,7 +49,7 @@ export default function ProjectMembers({
         user: targetUser,
       });
       if (ok) {
-        setSelectedUserEmail('');
+        setSelectedUserId('');
       }
     } finally {
       setIsAdding(false);
@@ -104,9 +89,9 @@ export default function ProjectMembers({
           >
             <div className="relative min-w-0">
               <select
-                value={selectedUserEmail}
+                value={selectedUserId}
                 onChange={(e) => {
-                  setSelectedUserEmail(e.target.value);
+                  setSelectedUserId(e.target.value);
                   if (formError) setFormError('');
                 }}
                 aria-label="Select registered user to add to project"
@@ -118,11 +103,11 @@ export default function ProjectMembers({
                     : `Select user (${availableCount} pending)`}
                 </option>
                 {registeredUsers.map((u) => {
-                  const isAdded = addedEmailSet.has(u.email.toLowerCase());
+                  const isAdded = memberUserIdSet.has(u.id);
                   return (
                     <option
                       key={u.id}
-                      value={u.email}
+                      value={u.id}
                       disabled={isAdded}
                       className={
                         isAdded
@@ -222,7 +207,7 @@ export default function ProjectMembers({
           if (memberToRemove && project?.id) {
             onRemoveMember?.({
               projectId: project.id,
-              memberId: memberToRemove.id,
+              memberUserId: memberToRemove.id,
               memberName: memberToRemove.name,
             });
             setMemberToRemove(null);
