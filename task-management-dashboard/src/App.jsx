@@ -12,13 +12,11 @@ import SubtaskDetails from './pages/SubtaskDetails';
 import AddSubtask from './pages/AddSubtask';
 import CalendarView from './pages/CalendarView';
 import Analytics from './pages/Analytics';
-import TeamMembers from './pages/TeamMembers';
 import RecycleBin from './pages/RecycleBin';
 import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
-import PendingAccess from './pages/PendingAccess';
 import Projects from './pages/Projects';
 import ProjectMembers from './pages/ProjectMembers';
 import useTasks from './hooks/useTasks';
@@ -212,10 +210,7 @@ export default function App() {
   const {
     teamMembers,
     registeredUsers,
-    isTeamMembersLoading,
     addMember: handleAddTeamMember,
-    removeMember: handleRemoveTeamMember,
-    updateMember: handleUpdateTeamMember,
   } = useTeamMembers({
     userId: authSession?.user?.id,
     onNotify: showNotification,
@@ -239,20 +234,25 @@ export default function App() {
 
   const isAdmin = String(authSession?.user?.role || '').toLowerCase() === 'admin';
   const currentUserEmail = (authSession?.user?.email || '').trim().toLowerCase();
-  const isTeamMember =
-    isAdmin ||
-    Boolean(
-      currentUserEmail &&
-        teamMembers.some(
-          (m) => m.email && m.email.trim().toLowerCase() === currentUserEmail
+  const currentMemberIds = new Set(
+    teamMembers
+      .filter((m) => m.email && m.email.trim().toLowerCase() === currentUserEmail)
+      .map((m) => m.id)
+  );
+  const accessibleProjects = isAdmin
+    ? projects
+    : projects.filter((p) =>
+        projectMembers.some(
+          (pm) => pm.projectId === p.id && currentMemberIds.has(pm.memberId)
         )
-    );
+      );
 
   const activeProjectMatch = location.pathname.match(/^\/project\/([^/]+)/);
   const activeProjectId = activeProjectMatch ? decodeURIComponent(activeProjectMatch[1]) : null;
   const activeProject = activeProjectId
-    ? projects.find((p) => p.id === activeProjectId) || null
+    ? accessibleProjects.find((p) => p.id === activeProjectId) || null
     : null;
+  const canAccessActiveProject = !activeProjectId || isAdmin || Boolean(activeProject);
   const visibleTasks = activeProjectId
     ? tasks.filter((t) => t.project_id === activeProjectId)
     : tasks;
@@ -264,6 +264,40 @@ export default function App() {
         .filter((pm) => pm.projectId === activeProjectId)
         .map((pm) => pm.memberId)
     : [];
+  const activeProjectTeamMembers = activeProjectId
+    ? teamMembers.filter((m) => activeProjectMemberIds.includes(m.id))
+    : teamMembers;
+
+  const handleAddProjectMember = useCallback(
+    async ({ projectId, user }) => {
+      if (!projectId || !user?.email) return false;
+      const cleanEmail = String(user.email).trim().toLowerCase();
+      const existingMember = teamMembers.find(
+        (m) => m.email && m.email.trim().toLowerCase() === cleanEmail
+      );
+
+      let memberId = existingMember?.id;
+      if (!memberId) {
+        memberId = `member-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const result = await handleAddTeamMember({
+          id: memberId,
+          name: user.name || cleanEmail.split('@')[0],
+          email: cleanEmail,
+          role: user.role === 'Admin' ? 'Admin' : 'Developer',
+        });
+        if (result !== true && !result?.ok) {
+          return false;
+        }
+      }
+
+      return addMemberToProject({
+        projectId,
+        memberId,
+        memberName: existingMember?.name || user.name || cleanEmail.split('@')[0],
+      });
+    },
+    [teamMembers, handleAddTeamMember, addMemberToProject]
+  );
 
   // Global search & category filter lifted up to App/Navbar
   const [searchTerm, setSearchTerm] = useState('');
@@ -406,18 +440,6 @@ const [priorityFilter, setPriorityFilter] = useState('all');
     );
   }
 
-  if (isTeamMembersLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F4] text-sm font-semibold text-stone-600 dark:bg-stone-950 dark:text-stone-300">
-        Checking team access…
-      </div>
-    );
-  }
-
-  if (!isTeamMember) {
-    return <PendingAccess user={authSession.user} onLogout={handleLogout} />;
-  }
-
   return (
     <div className="flex h-screen bg-[#F6F5F1] dark:bg-stone-950 overflow-hidden font-sans">
       {/* Sidebar Navigation */}
@@ -436,7 +458,6 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         deletedTaskCount={visibleDeletedTasks.length}
         teamMemberCount={activeProjectId ? activeProjectMemberIds.length : teamMembers.length}
         activeProject={activeProject}
-        isAdmin={isAdmin}
       />
 
       {/* Main Content Area */}
@@ -472,7 +493,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   path="/projects"
                   element={
                     <Projects
-                      projects={projects}
+                      projects={accessibleProjects}
                       projectMembers={projectMembers}
                       tasks={tasks}
                       isAdmin={isAdmin}
@@ -485,60 +506,85 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                 <Route
                   path="/project/:projectId"
                   element={
-                    <Dashboard
-                      tasks={visibleTasks}
-                      onUpdateTask={updateTask}
-                      onEditTask={handleOpenEditModal}
-                      onDeleteRequest={handleDeleteRequest}
-                      onDeleteMultipleTasks={deleteMultipleTasks}
-                      onMoveMultipleTasksStatus={moveMultipleTasksStatus}
-                      onMoveStatus={moveTaskStatus}
-                      searchTerm={searchTerm}
-                      onSearchChange={setSearchTerm}
-                      selectedCategory={selectedCategory}
-                      onSelectCategory={setSelectedCategory}
-                      statusFilter={statusFilter}
-                      onStatusChange={setStatusFilter}
-                      priorityFilter={priorityFilter}
-                      onPriorityChange={setPriorityFilter}
-                      viewMode={viewMode}
-                      onViewModeChange={handleViewModeChange}
-                      onOpenCreateModal={handleOpenCreateModal}
-                      currentUserName={activeUserName}
-                    />
+                    canAccessActiveProject ? (
+                      <Dashboard
+                        tasks={visibleTasks}
+                        onUpdateTask={updateTask}
+                        onEditTask={handleOpenEditModal}
+                        onDeleteRequest={handleDeleteRequest}
+                        onDeleteMultipleTasks={deleteMultipleTasks}
+                        onMoveMultipleTasksStatus={moveMultipleTasksStatus}
+                        onMoveStatus={moveTaskStatus}
+                        searchTerm={searchTerm}
+                        onSearchChange={setSearchTerm}
+                        selectedCategory={selectedCategory}
+                        onSelectCategory={setSelectedCategory}
+                        statusFilter={statusFilter}
+                        onStatusChange={setStatusFilter}
+                        priorityFilter={priorityFilter}
+                        onPriorityChange={setPriorityFilter}
+                        viewMode={viewMode}
+                        onViewModeChange={handleViewModeChange}
+                        onOpenCreateModal={handleOpenCreateModal}
+                        currentUserName={activeUserName}
+                      />
+                    ) : (
+                      <Navigate to="/projects" replace />
+                    )
                   }
                 />
                 <Route
                   path="/project/:projectId/calendar"
-                  element={<CalendarView tasks={visibleTasks} onUpdateTask={updateTask} />}
+                  element={
+                    canAccessActiveProject ? (
+                      <CalendarView tasks={visibleTasks} onUpdateTask={updateTask} />
+                    ) : (
+                      <Navigate to="/projects" replace />
+                    )
+                  }
                 />
                 <Route
                   path="/project/:projectId/analytics"
-                  element={<Analytics tasks={visibleTasks} />}
+                  element={
+                    canAccessActiveProject ? (
+                      <Analytics tasks={visibleTasks} />
+                    ) : (
+                      <Navigate to="/projects" replace />
+                    )
+                  }
                 />
                 <Route
                   path="/project/:projectId/recycle-bin"
                   element={
-                    <RecycleBin
-                      deletedTasks={visibleDeletedTasks}
-                      onRestoreTask={restoreTask}
-                      onPermanentlyDeleteTask={permanentlyDeleteTask}
-                      onEmptyRecycleBin={emptyRecycleBin}
-                    />
+                    canAccessActiveProject ? (
+                      <RecycleBin
+                        deletedTasks={visibleDeletedTasks}
+                        onRestoreTask={restoreTask}
+                        onPermanentlyDeleteTask={permanentlyDeleteTask}
+                        onEmptyRecycleBin={emptyRecycleBin}
+                      />
+                    ) : (
+                      <Navigate to="/projects" replace />
+                    )
                   }
                 />
                 <Route
                   path="/project/:projectId/members"
                   element={
-                    <ProjectMembers
-                      project={activeProject}
-                      teamMembers={teamMembers}
-                      projectMemberIds={activeProjectMemberIds}
-                      tasks={visibleTasks}
-                      isAdmin={isAdmin}
-                      onAddMember={addMemberToProject}
-                      onRemoveMember={removeMemberFromProject}
-                    />
+                    canAccessActiveProject ? (
+                      <ProjectMembers
+                        project={activeProject}
+                        registeredUsers={registeredUsers}
+                        teamMembers={teamMembers}
+                        projectMemberIds={activeProjectMemberIds}
+                        tasks={visibleTasks}
+                        isAdmin={isAdmin}
+                        onAddMember={handleAddProjectMember}
+                        onRemoveMember={removeMemberFromProject}
+                      />
+                    ) : (
+                      <Navigate to="/projects" replace />
+                    )
                   }
                 />
                 <Route path="/dashboard" element={<Navigate to="/projects" replace />} />
@@ -633,25 +679,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                 />
               }
             />
-            <Route
-              path="/team"
-              element={
-                isAdmin ? (
-                  <TeamMembers
-                    teamMembers={teamMembers}
-                    registeredUsers={registeredUsers}
-                    tasks={tasks}
-                    onAddMember={handleAddTeamMember}
-                    onRemoveMember={handleRemoveTeamMember}
-                    onUpdateMember={handleUpdateTeamMember}
-                    onUpdateTask={updateTask}
-                    currentUserName={activeUserName}
-                  />
-                ) : (
-                  <Navigate to="/projects" replace />
-                )
-              }
-            />
+            <Route path="/team" element={<Navigate to="/projects" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           )}
@@ -664,7 +692,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         onClose={() => setCreateModal({ isOpen: false, defaultStatus: 'todo' })}
         onSubmit={handleCreateTaskSubmit}
         initialData={{ status: createModal.defaultStatus }}
-        teamMembers={teamMembers}
+        teamMembers={activeProjectTeamMembers}
         currentUserName={activeUserName}
       />
 
@@ -674,7 +702,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         onClose={() => setEditingTask(null)}
         onSubmit={handleEditTaskSubmit}
         initialData={editingTask}
-        teamMembers={teamMembers}
+        teamMembers={activeProjectTeamMembers}
         currentUserName={activeUserName}
       />
 

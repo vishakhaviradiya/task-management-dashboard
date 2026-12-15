@@ -34,7 +34,6 @@ export default function Sidebar({
   deletedTaskCount = 0,
   teamMemberCount = 0,
   activeProject = null,
-  isAdmin = false,
 }) {
   const projectBasePath = activeProject ? `/project/${activeProject.id}` : null;
 
@@ -79,9 +78,6 @@ export default function Sidebar({
           icon: <FolderKanban className="w-4 h-4 transition-transform duration-200 ease-out group-hover:scale-110 group-hover:-rotate-6" />,
           highlightOnHover: true,
         },
-        ...(isAdmin
-          ? [{ to: '/team', label: 'Team Member', icon: <Users className="w-4 h-4" />, badge: teamMemberCount }]
-          : []),
       ];
 
   return (

@@ -3,6 +3,13 @@ import { ArrowLeft, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { updateUserPassword } from '../utils/auth';
 
+const getPasswordChecks = (pwd = '') => [
+  { label: '6+ characters', met: pwd.length >= 6 },
+  { label: 'Lowercase (a-z)', met: /[a-z]/.test(pwd) },
+  { label: 'Number (0-9)', met: /\d/.test(pwd) },
+  { label: 'Special character (!@#$...)', met: /[^A-Za-z0-9]/.test(pwd) },
+];
+
 export default function ResetPassword({ hasSession = false, onComplete }) {
   const navigate = useNavigate();
   const [newPassword, setNewPassword] = useState('');
@@ -18,8 +25,8 @@ export default function ResetPassword({ hasSession = false, onComplete }) {
     setError('');
     setSuccessMessage('');
 
-    if (newPassword.length < 6) {
-      setError('Wrong password. Password must be at least 6 characters long.');
+    if (!getPasswordChecks(newPassword).every((rule) => rule.met)) {
+      setError('Password must be 6+ characters with lowercase, number, and special character.');
       return;
     }
 
@@ -114,7 +121,7 @@ export default function ResetPassword({ hasSession = false, onComplete }) {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 pr-12 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-                    placeholder="At least 6 characters"
+                    placeholder="Min 6 chars (e.g. abc@123)"
                   />
                   <button
                     type="button"

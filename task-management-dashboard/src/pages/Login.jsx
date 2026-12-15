@@ -6,6 +6,13 @@ import { requestPasswordReset, resendSignUpOtp, signUp, verifyEmailOtp } from '.
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const getPasswordChecks = (pwd = '') => [
+  { label: '6+ characters', met: pwd.length >= 6 },
+  { label: 'Lowercase (a-z)', met: /[a-z]/.test(pwd) },
+  { label: 'Number (0-9)', met: /\d/.test(pwd) },
+  { label: 'Special character (!@#$...)', met: /[^A-Za-z0-9]/.test(pwd) },
+];
+
 export default function Login({ onLogin, onSignUpSuccess }) {
   const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
   const [isSignUp, setIsSignUp] = useState(false);
@@ -49,7 +56,12 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
       validationErrors.push('Wrong email. Please enter a valid email address.');
     }
-    if (!password || password.length < 6) {
+    if (isSignUp) {
+      const allPassed = getPasswordChecks(password).every((rule) => rule.met);
+      if (!allPassed) {
+        validationErrors.push('Password must be 6+ characters with lowercase, number, and special character.');
+      }
+    } else if (!password || password.length < 6) {
       validationErrors.push('Wrong password. Password must be at least 6 characters long.');
     }
 
@@ -81,7 +93,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
         } else {
           enterOtpStep(
             cleanEmail,
-            `We sent a 6-digit OTP to ${cleanEmail}. Enter it below to verify your account.`
+            `We sent a 8-digit OTP to ${cleanEmail}. Enter it below to verify your account.`
           );
           setIsSignUp(false);
           setPassword('');
@@ -116,8 +128,8 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     setSuccessMessage('');
 
     const cleanOtp = otpCode.trim();
-    if (cleanOtp.length < 6) {
-      setError('Please enter the 6-digit OTP sent to your email.');
+    if (cleanOtp.length < 8) {
+      setError('Please enter the 8-digit OTP sent to your email.');
       return;
     }
 
@@ -480,7 +492,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 pr-12 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-                    placeholder={isSignUp ? 'At least 6 characters' : 'Enter your password'}
+                    placeholder={isSignUp ? 'Min 6 chars (e.g. abc@123)' : 'Enter your password'}
                   />
                   <button
                     type="button"
@@ -533,83 +545,83 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                 >
                   {error}
                 </p>
-          )}
+              )}
 
-          {/* Side-by-side Sign in & Sign up buttons */}
-          <div className="grid grid-cols-2 gap-3">
-            {isSignUp ? (
-              <>
-                <button
-                  type="button"
-                  onClick={toggleMode}
-                  disabled={isSubmitting}
-                  className="flex w-full items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-4 py-3 text-sm font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:text-[#C86D3B]"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
-                  className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? 'Signing up…' : 'Sign up'}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
-                  className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? 'Signing in…' : 'Sign in'}
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleMode}
-                  disabled={isSubmitting}
-                  className="flex w-full items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-4 py-3 text-sm font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:text-[#C86D3B]"
-                >
-                  Sign up
-                </button>
-              </>
-            )}
-          </div>
+              {/* Side-by-side Sign in & Sign up buttons */}
+              <div className="grid grid-cols-2 gap-3">
+                {isSignUp ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={toggleMode}
+                      disabled={isSubmitting}
+                      className="flex w-full items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-4 py-3 text-sm font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:text-[#C86D3B]"
+                    >
+                      Sign in
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
+                      className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isSubmitting ? 'Signing up…' : 'Sign up'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
+                      className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isSubmitting ? 'Signing in…' : 'Sign in'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleMode}
+                      disabled={isSubmitting}
+                      className="flex w-full items-center justify-center rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-4 py-3 text-sm font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] disabled:cursor-not-allowed disabled:opacity-60 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200 dark:hover:text-[#C86D3B]"
+                    >
+                      Sign up
+                    </button>
+                  </>
+                )}
+              </div>
 
-          {!isSignUp && (
-            <div className="pt-1 text-center">
-              <button
-                type="button"
-                onClick={() => {
-                  setForgotStep(true);
-                  setError('');
-                  setSuccessMessage('');
-                  setCaptchaToken('');
-                  setCaptchaWidgetKey((key) => key + 1);
-                }}
-                className="text-sm font-semibold text-[#C86D3B] hover:underline underline-offset-4"
-              >
-                Forgot password?
-              </button>
-            </div>
+              {!isSignUp && (
+                <div className="pt-1 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStep(true);
+                      setError('');
+                      setSuccessMessage('');
+                      setCaptchaToken('');
+                      setCaptchaWidgetKey((key) => key + 1);
+                    }}
+                    className="text-sm font-semibold text-[#C86D3B] hover:underline underline-offset-4"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
+            </form>
           )}
-        </form>
-          )}
-      </div>
-    </section>
+        </div>
+      </section>
 
-      {/* Decorative illustration */ }
-  <aside
-    aria-hidden="true"
-    className="pointer-events-none fixed bottom-0 right-4 z-0 hidden select-none lg:block lg:w-72 xl:right-8 xl:w-84 2xl:right-16 2xl:w-96"
-  >
-    <img
-      src="/login-illustration.png"
-      alt=""
-      className="h-auto w-full object-contain drop-shadow-sm transition-opacity dark:opacity-85"
-      loading="lazy"
-    />
-  </aside>
+      {/* Decorative illustration */}
+      <aside
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-0 right-4 z-0 hidden select-none lg:block lg:w-72 xl:right-8 xl:w-84 2xl:right-16 2xl:w-96"
+      >
+        <img
+          src="/login-illustration.png"
+          alt=""
+          className="h-auto w-full object-contain drop-shadow-sm transition-opacity dark:opacity-85"
+          loading="lazy"
+        />
+      </aside>
     </main >
   );
 }

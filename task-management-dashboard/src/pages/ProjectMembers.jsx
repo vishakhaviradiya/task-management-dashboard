@@ -4,6 +4,7 @@ import ConfirmModal from '../components/ConfirmModal';
 
 export default function ProjectMembers({
   project = null,
+  registeredUsers = [],
   teamMembers = [],
   projectMemberIds = [],
   tasks = [],
@@ -11,8 +12,9 @@ export default function ProjectMembers({
   onAddMember,
   onRemoveMember,
 }) {
-  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [selectedUserEmail, setSelectedUserEmail] = useState('');
   const [formError, setFormError] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState(null);
 
   const memberIdSet = useMemo(() => new Set(projectMemberIds), [projectMemberIds]);
@@ -22,32 +24,50 @@ export default function ProjectMembers({
     [teamMembers, memberIdSet]
   );
 
-  const pendingCount = useMemo(
-    () => (teamMembers || []).filter((m) => !memberIdSet.has(m.id)).length,
-    [teamMembers, memberIdSet]
+  const addedEmailSet = useMemo(() => {
+    const set = new Set();
+    currentMembers.forEach((m) => {
+      if (m.email) set.add(String(m.email).trim().toLowerCase());
+    });
+    return set;
+  }, [currentMembers]);
+
+  const availableCount = useMemo(
+    () =>
+      (registeredUsers || []).filter(
+        (u) => u?.email && !addedEmailSet.has(u.email.toLowerCase())
+      ).length,
+    [registeredUsers, addedEmailSet]
   );
 
   const handleAdd = async (event) => {
     event.preventDefault();
     if (!project?.id) return;
-    const target = (teamMembers || []).find((m) => m.id === selectedMemberId);
-    if (!target) {
-      setFormError('Please select a team member from the dropdown.');
+    const cleanEmail = selectedUserEmail.trim().toLowerCase();
+    const targetUser = (registeredUsers || []).find(
+      (u) => u?.email && u.email.toLowerCase() === cleanEmail
+    );
+    if (!targetUser) {
+      setFormError('Please select a registered user from the dropdown.');
       return;
     }
-    if (memberIdSet.has(target.id)) {
-      setFormError('This member is already in this project.');
+    if (addedEmailSet.has(cleanEmail)) {
+      setFormError('This user is already in this project.');
       return;
     }
 
     setFormError('');
-    const ok = await onAddMember?.({
-      projectId: project.id,
-      memberId: target.id,
-      memberName: target.name,
-    });
-    if (ok) {
-      setSelectedMemberId('');
+    setIsAdding(true);
+    try {
+      const ok = await onAddMember?.({
+        projectId: project.id,
+        user: targetUser,
+      });
+      if (ok) {
+        setSelectedUserEmail('');
+      }
+    } finally {
+      setIsAdding(false);
     }
   };
 
@@ -67,7 +87,7 @@ export default function ProjectMembers({
             Project Members
           </h1>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-            Members assigned to work inside this project.
+            Registered users assigned to work inside this project.
           </p>
         </div>
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-1.5 text-xs font-semibold text-stone-600 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-300">
@@ -84,25 +104,25 @@ export default function ProjectMembers({
           >
             <div className="relative min-w-0">
               <select
-                value={selectedMemberId}
+                value={selectedUserEmail}
                 onChange={(e) => {
-                  setSelectedMemberId(e.target.value);
+                  setSelectedUserEmail(e.target.value);
                   if (formError) setFormError('');
                 }}
-                aria-label="Select team member to add to project"
+                aria-label="Select registered user to add to project"
                 className="w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 pr-9 text-sm text-stone-900 outline-none transition focus:border-[#C86D3B] focus:ring-2 focus:ring-[#C86D3B]/15 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
               >
                 <option value="">
-                  {teamMembers.length === 0
-                    ? 'No team members available'
-                    : `Select team member (${pendingCount} available)`}
+                  {registeredUsers.length === 0
+                    ? 'No registered users found'
+                    : `Select user (${availableCount} pending)`}
                 </option>
-                {teamMembers.map((m) => {
-                  const isAdded = memberIdSet.has(m.id);
+                {registeredUsers.map((u) => {
+                  const isAdded = addedEmailSet.has(u.email.toLowerCase());
                   return (
                     <option
-                      key={m.id}
-                      value={m.id}
+                      key={u.id}
+                      value={u.email}
                       disabled={isAdded}
                       className={
                         isAdded
@@ -110,9 +130,7 @@ export default function ProjectMembers({
                           : 'text-stone-900 dark:text-stone-100'
                       }
                     >
-                      {m.name}
-                      {m.email ? ` (${m.email})` : ''} — {m.role}
-                      {isAdded ? ' — Added' : ''}
+                      {u.name} ({u.email}){isAdded ? ' — Added' : ''}
                     </option>
                   );
                 })}
@@ -122,10 +140,11 @@ export default function ProjectMembers({
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C86D3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B45D2E]"
+              disabled={isAdding}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C86D3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Plus className="h-4 w-4" />
-              Add to Project
+              {isAdding ? 'Adding…' : 'Add to Project'}
             </button>
           </form>
         )}
@@ -144,7 +163,7 @@ export default function ProjectMembers({
             </p>
             <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
               {isAdmin
-                ? 'Select a team member above to add them to this project.'
+                ? 'Select a registered user above to add them to this project.'
                 : 'Your Admin hasn’t added members to this project yet.'}
             </p>
           </div>

@@ -181,6 +181,11 @@ export async function signUp({ email, password, name, captchaToken }) {
   const cleanEmail = email.trim();
   const cleanName = name?.trim() || cleanEmail.split('@')[0];
 
+  const emailExists = await lookupRegisteredEmail(cleanEmail);
+  if (emailExists === true) {
+    throw new Error('This account already exists. Please sign in.');
+  }
+
   const { data, error } = await supabase.auth.signUp({
     email: cleanEmail,
     password,
@@ -193,7 +198,17 @@ export async function signUp({ email, password, name, captchaToken }) {
   });
 
   if (error) {
+    const lowerMsg = (error.message || '').toLowerCase();
+    if (lowerMsg.includes('already registered') || lowerMsg.includes('already exists')) {
+      throw new Error('This account already exists. Please sign in.');
+    }
     throw new Error(error.message);
+  }
+
+  // Supabase returns an empty identities array instead of an error when email confirmation is on
+  // and the email is already registered.
+  if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
+    throw new Error('This account already exists. Please sign in.');
   }
 
   if (data.session) {
