@@ -606,6 +606,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
                   teamMembers={teamMembers}
+                  activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
               }
@@ -617,6 +618,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   tasks={tasks}
                   onAddSubtask={addSubtask}
                   teamMembers={teamMembers}
+                  activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
               }
@@ -633,6 +635,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onUpdateSubtaskComment={updateSubtaskComment}
                   onDeleteSubtaskComment={deleteSubtaskComment}
                   teamMembers={teamMembers}
+                  activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
               }
@@ -674,6 +677,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
                   teamMembers={teamMembers}
+                  activityLogs={activityLogs}
                   currentUserName={activeUserName}
                   autoEdit={true}
                 />

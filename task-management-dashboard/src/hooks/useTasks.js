@@ -45,6 +45,7 @@ const toDbPayload = (data) => {
 const normalizeLogFromDb = (row) => ({
   id: row.id,
   type: row.type,
+  taskId: row.task_id || row.taskId || null,
   taskTitle: row.task_title || row.taskTitle || 'Task',
   message: row.message,
   time: row.created_at || row.time || new Date().toISOString(),
@@ -62,10 +63,11 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
   const [activityLogs, setActivityLogs] = useState([]);
 
   // Helper function to append activity log and persist to Supabase `public.activity_logs`
-  const logActivity = useCallback((type, taskTitle, message) => {
+  const logActivity = useCallback((type, taskTitle, message, taskId = null) => {
     const newLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       type,
+      taskId: taskId || null,
       taskTitle: taskTitle || 'Task',
       message,
       time: new Date().toISOString(),
@@ -80,6 +82,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
           {
             id: newLog.id,
             user_id: userId,
+            task_id: newLog.taskId,
             type: newLog.type,
             task_title: newLog.taskTitle,
             message: newLog.message,
@@ -296,9 +299,9 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       insertRow(newTask);
     }
 
-    logActivity('create', newTask.title, 'created this task');
+    logActivity('create', newTask.title, 'created this task', newTask.id);
     if (Array.isArray(newTask.assignees) && newTask.assignees.length > 0) {
-      logActivity('assign', newTask.title, `assigned to ${newTask.assignees.join(', ')}`);
+      logActivity('assign', newTask.title, `assigned to ${newTask.assignees.join(', ')}`, newTask.id);
     }
     if (onNotify) {
       onNotify('success', 'Task Created', `"${newTask.title}" has been successfully added.`);
@@ -344,13 +347,13 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     if (changedKeys.includes('status')) {
       const oldStatus = TASK_STATUSES.find((status) => status.id === target.status)?.label || target.status;
       const newStatus = TASK_STATUSES.find((status) => status.id === updatedData.status)?.label || updatedData.status;
-      logActivity('status', updatedTitle, `changed status from ${oldStatus} to ${newStatus}`);
+      logActivity('status', updatedTitle, `changed status from ${oldStatus} to ${newStatus}`, target.id);
     }
 
     if (changedKeys.includes('priority')) {
       const oldPriority = TASK_PRIORITIES.find((priority) => priority.id === target.priority)?.label || target.priority;
       const newPriority = TASK_PRIORITIES.find((priority) => priority.id === updatedData.priority)?.label || updatedData.priority;
-      logActivity('priority', updatedTitle, `changed priority from ${oldPriority} to ${newPriority}`);
+      logActivity('priority', updatedTitle, `changed priority from ${oldPriority} to ${newPriority}`, target.id);
     }
 
     if (changedKeys.includes('assignees')) {
@@ -363,7 +366,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         removedAssignees.length > 0 && `unassigned ${removedAssignees.join(', ')}`,
       ].filter(Boolean);
       if (assignmentChanges.length > 0) {
-        logActivity('assign', updatedTitle, assignmentChanges.join('; '));
+        logActivity('assign', updatedTitle, assignmentChanges.join('; '), target.id);
       }
     }
 
@@ -371,7 +374,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       (key) => !['status', 'priority', 'assignees'].includes(key)
     );
     if (detailChanges.length > 0) {
-      logActivity('update', updatedTitle, 'updated task details');
+      logActivity('update', updatedTitle, 'updated task details', target.id);
     }
 
     if (onNotify) {
@@ -396,7 +399,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     if (onNotify) {
       onNotify('info', 'Task moved to Recycle Bin', `"${target.title}" can be restored from the Recycle Bin.`);
     }
-    logActivity('delete', target.title, 'moved to Recycle Bin');
+    logActivity('delete', target.title, 'moved to Recycle Bin', target.id);
   }, [tasks, actorName, persistTaskUpdate, onNotify, logActivity]);
 
   // Bulk Soft Delete multiple tasks at once
@@ -465,7 +468,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     if (onNotify) {
       onNotify('success', 'Task Restored', `"${target.title}" was restored to the dashboard.`);
     }
-    logActivity('restore', target.title, 'restored from Recycle Bin');
+    logActivity('restore', target.title, 'restored from Recycle Bin', target.id);
   }, [deletedTasks, tasks, persistTaskUpdate, onNotify, logActivity]);
 
   // Permanently delete a single task from Supabase
@@ -492,7 +495,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     if (onNotify) {
       onNotify('info', 'Task Permanently Deleted', `"${target.title}" was permanently removed.`);
     }
-    logActivity('delete', target.title, 'permanently deleted from Recycle Bin');
+    logActivity('delete', target.title, 'permanently deleted from Recycle Bin', target.id);
   }, [deletedTasks, userId, onNotify, logActivity, fetchTasksFromDb]);
 
   // Empty all tasks in Recycle Bin permanently in Supabase
@@ -545,7 +548,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         `"${movedTaskTitle}" moved to ${statusLabels[newStatus] || newStatus}`
       );
     }
-    logActivity('status', movedTaskTitle, `moved to ${newStatus === 'in_progress' ? 'In Progress' : newStatus === 'done' ? 'Done' : 'To Do'}`);
+    logActivity('status', movedTaskTitle, `moved to ${newStatus === 'in_progress' ? 'In Progress' : newStatus === 'done' ? 'Done' : 'To Do'}`, id);
   }, [tasks, persistTaskUpdate, onNotify, logActivity]);
 
   // Bulk Move Status for multiple tasks at once
@@ -629,7 +632,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     };
 
     updateTaskSubtasks(taskId, (subtasks) => [...subtasks, newSubtask]);
-    logActivity('update', target.title, `added subtask "${newSubtask.title}"`);
+    logActivity('update', target.title, `added subtask "${newSubtask.title}"`, target.id);
   }, [tasks, updateTaskSubtasks, logActivity]);
 
   const updateSubtask = useCallback((taskId, subtaskId, updates) => {
@@ -649,7 +652,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         return merged;
       })
     );
-    logActivity('update', target.title, `updated subtask "${subtask.title}"`);
+    logActivity('update', target.title, `updated subtask "${subtask.title}"`, target.id);
   }, [tasks, updateTaskSubtasks, logActivity]);
 
   const toggleSubtask = useCallback((taskId, subtaskId) => {
@@ -667,7 +670,8 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     logActivity(
       'update',
       target.title,
-      `${nextCompleted ? 'completed' : 'reopened'} subtask "${subtask.title}"`
+      `${nextCompleted ? 'completed' : 'reopened'} subtask "${subtask.title}"`,
+      target.id
     );
   }, [tasks, updateTaskSubtasks, logActivity]);
 
@@ -677,7 +681,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     if (!target || !subtask) return;
 
     updateTaskSubtasks(taskId, (subtasks) => subtasks.filter((st) => st.id !== subtaskId));
-    logActivity('update', target.title, `removed subtask "${subtask.title}"`);
+    logActivity('update', target.title, `removed subtask "${subtask.title}"`, target.id);
   }, [tasks, updateTaskSubtasks, logActivity]);
 
   const addSubtaskComment = useCallback((taskId, subtaskId, text, author = actorName) => {
@@ -696,7 +700,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         st.id === subtaskId ? { ...st, comments: [...(st.comments || []), newComment] } : st
       )
     );
-    logActivity('comment', target.title, `commented on subtask "${subtask.title}"`);
+    logActivity('comment', target.title, `commented on subtask "${subtask.title}"`, target.id);
   }, [tasks, actorName, updateTaskSubtasks, logActivity]);
 
   const deleteSubtaskComment = useCallback((taskId, subtaskId, commentId) => {
@@ -711,7 +715,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
           : st
       )
     );
-    logActivity('comment', target.title, `deleted comment from subtask "${subtask.title}"`);
+    logActivity('comment', target.title, `deleted comment from subtask "${subtask.title}"`, target.id);
   }, [tasks, updateTaskSubtasks, logActivity]);
 
   const updateSubtaskComment = useCallback((taskId, subtaskId, commentId, text) => {
@@ -731,7 +735,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         return { ...st, comments: updatedComments };
       })
     );
-    logActivity('comment', target.title, `updated comment on subtask "${subtask.title}"`);
+    logActivity('comment', target.title, `updated comment on subtask "${subtask.title}"`, target.id);
   }, [tasks, updateTaskSubtasks, logActivity]);
 
   // Helper for updating comments JSONB column cleanly
@@ -761,7 +765,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       createdAt: new Date().toISOString(),
     };
     updateTaskComments(taskId, (comments) => [newComment, ...comments]);
-    logActivity('update', target.title, 'added a comment');
+    logActivity('update', target.title, 'added a comment', target.id);
   }, [tasks, actorName, updateTaskComments, logActivity]);
 
   const deleteComment = useCallback((taskId, commentId) => {
@@ -769,7 +773,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     const comment = target?.comments?.find((item) => item.id === commentId);
     if (!target || !comment) return;
     updateTaskComments(taskId, (comments) => comments.filter((c) => c.id !== commentId));
-    logActivity('update', target.title, 'deleted a comment');
+    logActivity('update', target.title, 'deleted a comment', target.id);
   }, [tasks, updateTaskComments, logActivity]);
 
   const updateComment = useCallback((taskId, commentId, text) => {
@@ -786,7 +790,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
           : c
       )
     );
-    logActivity('update', target.title, 'edited a comment');
+    logActivity('update', target.title, 'edited a comment', target.id);
   }, [tasks, updateTaskComments, logActivity]);
 
   const unassignTasksFromMember = useCallback((memberName) => {

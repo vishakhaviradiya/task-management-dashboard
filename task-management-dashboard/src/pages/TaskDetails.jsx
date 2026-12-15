@@ -16,6 +16,7 @@ import {
   Save,
   FileText,
   MessageSquare,
+  History,
   Lock,
 } from 'lucide-react';
 import {
@@ -47,6 +48,7 @@ export default function TaskDetails({
   onAddComment,
   onDeleteComment,
   onUpdateComment,
+  activityLogs = [],
   currentUserName = 'Vishakha',
 }) {
   const { id } = useParams();
@@ -387,6 +389,38 @@ export default function TaskDetails({
                 }`}
               >
                 {task.comments ? task.comments.length : 0}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'history'}
+              onClick={() => setActiveTab('history')}
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'history'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
+              }`}
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>History</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === 'history'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#FFFDF9] dark:bg-stone-700 text-stone-600 dark:text-stone-300'
+                }`}
+              >
+                {
+                  (activityLogs || []).filter(
+                    (log) =>
+                      log.taskId === task.id ||
+                      (!log.taskId &&
+                        String(log.taskTitle || '').trim().toLowerCase() ===
+                          String(task.title || '').trim().toLowerCase())
+                  ).length
+                }
               </span>
             </button>
           </div>
@@ -761,6 +795,72 @@ export default function TaskDetails({
             emptyMessage="No comments yet. Start a discussion or leave a note above!"
           />
         )}
+
+        {/* History Timeline Tab (Azure DevOps style) */}
+        {activeTab === 'history' && (() => {
+          const taskHistory = (activityLogs || []).filter(
+            (log) =>
+              log.taskId === task.id ||
+              (!log.taskId &&
+                String(log.taskTitle || '').trim().toLowerCase() ===
+                  String(task.title || '').trim().toLowerCase())
+          );
+
+          if (taskHistory.length === 0) {
+            return (
+              <div className="py-10 text-center">
+                <History className="mx-auto mb-2.5 h-8 w-8 text-stone-300 dark:text-stone-600" />
+                <p className="text-sm font-semibold text-stone-700 dark:text-stone-200">
+                  No history yet
+                </p>
+                <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                  Changes to this task will appear here chronologically.
+                </p>
+              </div>
+            );
+          }
+
+          return (
+            <div className="relative space-y-4 pl-5 before:absolute before:left-[9px] before:top-2 before:bottom-2 before:w-px before:bg-[#E7E5E0] dark:before:bg-stone-800">
+              {taskHistory.map((entry) => {
+                const actor = entry.user || 'User';
+                const timeObj = entry.time ? new Date(entry.time) : null;
+                const timeLabel =
+                  timeObj && !Number.isNaN(timeObj.getTime())
+                    ? timeObj.toLocaleString(undefined, {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : 'Unknown time';
+
+                return (
+                  <div key={entry.id} className="relative flex items-start gap-3">
+                    <span className="absolute -left-5 mt-2 h-2.5 w-2.5 rounded-full border-2 border-[#FFFDF9] bg-[#C86D3B] dark:border-stone-900" />
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100/80 text-[11px] font-bold text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300">
+                      {actor.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 dark:border-stone-800 dark:bg-stone-950/60">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-stone-700 dark:text-stone-200">
+                          <span className="font-bold text-stone-900 dark:text-stone-100">
+                            {actor}
+                          </span>{' '}
+                          <span>{entry.message}</span>
+                        </p>
+                        <span className="shrink-0 text-[11px] text-stone-400 dark:text-stone-500">
+                          {timeLabel}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Delete Confirmation Modal */}
