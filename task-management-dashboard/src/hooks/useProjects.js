@@ -271,12 +271,10 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
               appUrl: `${window.location.origin}/project/${projectId}`,
             },
           })
-          .then(({ data, error }) => {
+          .then(({ error }) => {
             if (error) {
               console.error('Project email error:', error);
               onNotify?.('error', 'Email Not Sent', error.message || 'Could not send project email.');
-            } else {
-              console.log('Project email sent:', data);
             }
           })
           .catch((err) => {

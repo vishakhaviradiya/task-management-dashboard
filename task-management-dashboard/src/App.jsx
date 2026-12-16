@@ -5,7 +5,6 @@ import Sidebar from './components/Sidebar';
 import TaskForm from './components/TaskForm';
 import ConfirmModal from './components/ConfirmModal';
 import Toast from './components/Toast';
-import ActivityDrawer from './components/ActivityDrawer';
 import Dashboard from './pages/Dashboard';
 import TaskDetails from './pages/TaskDetails';
 import SubtaskDetails from './pages/SubtaskDetails';
@@ -289,8 +288,6 @@ const [priorityFilter, setPriorityFilter] = useState('all');
 
   // Mobile sidebar toggle state
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  // Activity Drawer state
-  const [isActivityOpen, setIsActivityOpen] = useState(false);
 
   // Modal dialog states
   const [createModal, setCreateModal] = useState({ isOpen: false, defaultStatus: 'todo' });
@@ -452,7 +449,6 @@ const [priorityFilter, setPriorityFilter] = useState('all');
           isDarkMode={isDarkMode}
           onToggleTheme={toggleTheme}
           onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-          onOpenActivity={() => setIsActivityOpen(true)}
           notifications={notifications || []}
           onClearNotifications={handleClearNotifications}
           onMarkAllNotificationsRead={handleMarkAllRead}
@@ -706,13 +702,6 @@ const [priorityFilter, setPriorityFilter] = useState('all');
 
       {/* Floating Toast Notification */}
       <Toast toast={toast} onClose={dismissToast} />
-
-      {/* Slide-over Activity History Drawer */}
-      <ActivityDrawer
-        isOpen={isActivityOpen}
-        onClose={() => setIsActivityOpen(false)}
-        activityLogs={activityLogs}
-      />
     </div>
   );
 }

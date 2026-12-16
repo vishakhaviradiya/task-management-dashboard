@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, KeyRound, MailCheck, Sparkles } from 'lucide-react';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { Link } from 'react-router-dom';
-import { requestPasswordReset, resendSignUpOtp, signUp, verifyEmailOtp } from '../utils/auth';
+import { lookupRegisteredEmail, requestPasswordReset, resendSignUpOtp, signUp, verifyEmailOtp } from '../utils/auth';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -52,8 +52,26 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     setSuccessMessage('');
 
     const cleanEmail = email.trim();
+    const isValidEmail = Boolean(cleanEmail && EMAIL_REGEX.test(cleanEmail));
+
+    // On Sign Up, check whether the email already exists BEFORE validating password rules
+    if (isSignUp && isValidEmail) {
+      setIsSubmitting(true);
+      try {
+        const alreadyExists = await lookupRegisteredEmail(cleanEmail);
+        if (alreadyExists === true) {
+          setError('This account already exists. Please sign in.');
+          setIsSubmitting(false);
+          return;
+        }
+      } catch {
+        // Proceed to normal validation if lookup fails
+      }
+      setIsSubmitting(false);
+    }
+
     const validationErrors = [];
-    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+    if (!isValidEmail) {
       validationErrors.push('Wrong email. Please enter a valid email address.');
     }
     if (isSignUp) {

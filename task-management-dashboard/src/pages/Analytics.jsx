@@ -69,11 +69,43 @@ export default function Analytics({ tasks = [] }) {
     );
     let overdue = 0;
     let dueNextSevenDays = 0;
+    let totalEstimatedHours = 0;
+    let totalCompletedHours = 0;
+    const workloadMap = new Map();
+
+    const roundHours = (val) => Math.round(val * 100) / 100;
 
     tasks.forEach((task) => {
       if (Object.hasOwn(countsByStatus, task.status)) countsByStatus[task.status] += 1;
       if (Object.hasOwn(countsByPriority, task.priority)) countsByPriority[task.priority] += 1;
       if (Object.hasOwn(countsByCategory, task.category)) countsByCategory[task.category] += 1;
+
+      const est = Number(task.estimated_hours) || 0;
+      const comp = Number(task.completed_hours) || 0;
+      const rem = Math.max(0, roundHours(est - comp));
+      totalEstimatedHours += est;
+      totalCompletedHours += comp;
+
+      const assignees =
+        Array.isArray(task.assignees) && task.assignees.length > 0
+          ? task.assignees
+          : ['Unassigned'];
+
+      assignees.forEach((assignee) => {
+        const key = String(assignee || 'Unassigned').trim() || 'Unassigned';
+        const prev = workloadMap.get(key) || {
+          name: key,
+          tasks: 0,
+          estimated: 0,
+          completed: 0,
+          remaining: 0,
+        };
+        prev.tasks += 1;
+        prev.estimated = roundHours(prev.estimated + est);
+        prev.completed = roundHours(prev.completed + comp);
+        prev.remaining = roundHours(prev.remaining + rem);
+        workloadMap.set(key, prev);
+      });
 
       if (task.status === 'done' || !task.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) {
         return;
@@ -86,6 +118,17 @@ export default function Analytics({ tasks = [] }) {
       else if (daysUntilDue <= 7) dueNextSevenDays += 1;
     });
 
+    totalEstimatedHours = roundHours(totalEstimatedHours);
+    totalCompletedHours = roundHours(totalCompletedHours);
+    const totalRemainingHours = Math.max(0, roundHours(totalEstimatedHours - totalCompletedHours));
+    const totalOverHours =
+      totalEstimatedHours > 0 && totalCompletedHours > totalEstimatedHours
+        ? roundHours(totalCompletedHours - totalEstimatedHours)
+        : 0;
+    const workload = Array.from(workloadMap.values()).sort(
+      (a, b) => b.remaining - a.remaining || b.tasks - a.tasks
+    );
+
     const total = tasks.length;
     const completed = countsByStatus.done;
     return {
@@ -97,6 +140,11 @@ export default function Analytics({ tasks = [] }) {
       countsByStatus,
       countsByPriority,
       countsByCategory,
+      totalEstimatedHours,
+      totalCompletedHours,
+      totalRemainingHours,
+      totalOverHours,
+      workload,
     };
   }, [tasks, todayKey]);
 
@@ -293,6 +341,155 @@ export default function Analytics({ tasks = [] }) {
               );
             })}
           </div>
+        </ChartCard>
+      </div>
+
+      {/* Time Tracking & Member Workload (Azure DevOps style) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <ChartCard
+          title="Time Tracking (Hours)"
+          description="Estimated vs completed vs remaining effort across this project."
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 dark:border-stone-800 dark:bg-stone-950/60">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                  Estimated
+                </p>
+                <p className="mt-1 text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                  {analytics.totalEstimatedHours}h
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 dark:border-stone-800 dark:bg-stone-950/60">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Completed
+                </p>
+                <p className="mt-1 text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
+                  {analytics.totalCompletedHours}h
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 dark:border-stone-800 dark:bg-stone-950/60">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#C86D3B] dark:text-amber-400">
+                  Remaining
+                </p>
+                <p className="mt-1 text-lg font-extrabold text-[#C86D3B] dark:text-amber-300">
+                  {analytics.totalRemainingHours}h
+                </p>
+              </div>
+            </div>
+
+            {analytics.totalEstimatedHours === 0 && analytics.totalCompletedHours === 0 ? (
+              <p className="py-4 text-center text-xs text-stone-400 dark:text-stone-500">
+                No hours estimated or logged yet. Add Estimated Hours on tasks to track effort.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {[
+                  {
+                    label: 'Estimated',
+                    value: analytics.totalEstimatedHours,
+                    color: 'bg-stone-400 dark:bg-stone-600',
+                  },
+                  {
+                    label: 'Completed',
+                    value: analytics.totalCompletedHours,
+                    color: 'bg-emerald-500',
+                  },
+                  {
+                    label: 'Remaining',
+                    value: analytics.totalRemainingHours,
+                    color: 'bg-[#C86D3B]',
+                  },
+                ].map((bar) => {
+                  const maxVal = Math.max(
+                    1,
+                    analytics.totalEstimatedHours,
+                    analytics.totalCompletedHours,
+                    analytics.totalRemainingHours
+                  );
+                  const widthPct = Math.round((bar.value / maxVal) * 100);
+                  return (
+                    <div key={bar.label} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-stone-700 dark:text-stone-300">
+                          {bar.label}
+                        </span>
+                        <span className="font-bold text-stone-900 dark:text-stone-100">
+                          {bar.value}h
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE6] dark:bg-stone-800">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${bar.color}`}
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+                {analytics.totalOverHours > 0 && (
+                  <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                    Total completed hours exceed estimate by {analytics.totalOverHours}h
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </ChartCard>
+
+        <ChartCard
+          title="Member Workload"
+          description="Tasks and remaining vs completed hours per team member."
+        >
+          {analytics.workload.length === 0 ? (
+            <p className="py-8 text-center text-xs text-stone-400 dark:text-stone-500">
+              No tasks found for workload breakdown.
+            </p>
+          ) : (
+            <div className="space-y-3.5">
+              {analytics.workload.map((member) => {
+                const maxMemberHours = Math.max(
+                  1,
+                  ...analytics.workload.map((m) => Math.max(m.estimated, m.completed))
+                );
+                const donePct = Math.round((member.completed / maxMemberHours) * 100);
+                const remPct = Math.round((member.remaining / maxMemberHours) * 100);
+                return (
+                  <div key={member.name} className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-stone-800 dark:text-stone-200">
+                        {member.name}
+                        <span className="ml-1.5 font-normal text-stone-400">
+                          · {member.tasks} {member.tasks === 1 ? 'task' : 'tasks'}
+                        </span>
+                      </span>
+                      <span className="font-medium text-stone-500 dark:text-stone-400">
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          {member.completed}h done
+                        </span>
+                        {' · '}
+                        <span className="font-semibold text-[#C86D3B] dark:text-amber-400">
+                          {member.remaining}h left
+                        </span>
+                      </span>
+                    </div>
+                    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#EFECE6] dark:bg-stone-800">
+                      <div
+                        className="h-full bg-emerald-500 transition-all duration-300"
+                        style={{ width: `${Math.min(100, donePct)}%` }}
+                        title={`Completed: ${member.completed}h`}
+                      />
+                      <div
+                        className="h-full bg-[#C86D3B] transition-all duration-300"
+                        style={{ width: `${Math.min(100 - Math.min(100, donePct), remPct)}%` }}
+                        title={`Remaining: ${member.remaining}h`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </ChartCard>
       </div>
     </div>
