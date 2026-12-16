@@ -158,6 +158,36 @@ export default function App() {
     removeNotification: handleRemoveNotification,
   } = useNotifications(authSession?.user?.id);
 
+  const handleUpdateProfileAvatar = useCallback(async (avatarUrl) => {
+    const targetUserId = authSession?.user?.id;
+    if (!targetUserId) return { ok: false };
+
+    const previousAvatar = authSession?.user?.avatarUrl || null;
+    setAuthSession((prev) =>
+      prev?.user ? { ...prev, user: { ...prev.user, avatarUrl: avatarUrl || null } } : prev
+    );
+
+    const result = await updateUserPreference(targetUserId, { avatar_url: avatarUrl || null });
+    if (result?.error) {
+      setAuthSession((prev) =>
+        prev?.user ? { ...prev, user: { ...prev.user, avatarUrl: previousAvatar } } : prev
+      );
+      showNotification(
+        'error',
+        'Profile Photo Error',
+        result.error.message || 'Could not save profile photo to Supabase.'
+      );
+      return { ok: false, error: result.error.message };
+    }
+
+    showNotification(
+      'success',
+      avatarUrl ? 'Profile Photo Updated' : 'Profile Photo Removed',
+      avatarUrl ? 'Your profile picture has been saved.' : 'Your profile picture has been removed.'
+    );
+    return { ok: true };
+  }, [authSession?.user?.id, authSession?.user?.avatarUrl, showNotification]);
+
   // Tasks Management custom hook (synced with Supabase public.tasks)
   const {
     tasks,
@@ -458,6 +488,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
           onMarkAllNotificationsRead={handleMarkAllRead}
           onRemoveNotification={handleRemoveNotification}
           user={authSession.user}
+          onUpdateAvatar={handleUpdateProfileAvatar}
           onLogout={handleLogout}
         />
 

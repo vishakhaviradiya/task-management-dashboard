@@ -10,6 +10,10 @@ import {
   CheckCheck,
   X,
   LogOut,
+  Camera,
+  Mail,
+  Trash2,
+  ChevronDown,
 } from 'lucide-react';
 import SearchBar from './SearchBar';
 import { CURRENT_USER_NAME } from '../utils/taskHelpers';
@@ -37,35 +41,111 @@ export default function Navbar({
   onMarkAllNotificationsRead,
   onRemoveNotification,
   user,
+  onUpdateAvatar,
   onLogout,
 }) {
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [avatarError, setAvatarError] = useState('');
+  const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
   const notificationRef = useRef(null);
+  const profileRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   // Unread notifications count
   const unreadCount = notifications.filter((n) => !n.read).length;
   const displayName = user?.name || user?.email || CURRENT_USER_NAME;
   const userInitial = displayName.trim().charAt(0).toUpperCase() || 'U';
 
-  // Close dropdown on click outside
+  // Close dropdowns on click outside or Escape
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (notificationRef.current && !notificationRef.current.contains(e.target)) {
         setShowNotifications(false);
       }
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setShowProfileMenu(false);
+      }
     };
-    if (showNotifications) {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowNotifications(false);
+        setShowProfileMenu(false);
+      }
+    };
+    if (showNotifications || showProfileMenu) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showNotifications]);
+  }, [showNotifications, showProfileMenu]);
 
   const toggleDropdown = () => {
     setShowNotifications((prev) => !prev);
+    setShowProfileMenu(false);
     if (!showNotifications && unreadCount > 0 && onMarkAllNotificationsRead) {
       onMarkAllNotificationsRead();
+    }
+  };
+
+  const toggleProfileMenu = () => {
+    setShowProfileMenu((prev) => !prev);
+    setShowNotifications(false);
+    setAvatarError('');
+  };
+
+  const handleAvatarFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setAvatarError('Please choose a valid image file (PNG, JPG, WebP).');
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setAvatarError('Image size must be 2 MB or less.');
+      return;
+    }
+
+    setAvatarError('');
+    setIsUpdatingAvatar(true);
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        if (onUpdateAvatar && typeof reader.result === 'string') {
+          const res = await onUpdateAvatar(reader.result);
+          if (res?.ok === false && res?.error) {
+            setAvatarError(res.error);
+          }
+        }
+      } finally {
+        setIsUpdatingAvatar(false);
+      }
+    };
+    reader.onerror = () => {
+      setIsUpdatingAvatar(false);
+      setAvatarError('Could not read the selected image.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!onUpdateAvatar) return;
+    setAvatarError('');
+    setIsUpdatingAvatar(true);
+    try {
+      const res = await onUpdateAvatar(null);
+      if (res?.ok === false && res?.error) {
+        setAvatarError(res.error);
+      }
+    } finally {
+      setIsUpdatingAvatar(false);
     }
   };
 
@@ -231,14 +311,142 @@ export default function Navbar({
           </div>
 
           {/* User profile and logout */}
-          <div className="flex items-center gap-2.5 pl-1">
-            <div className="flex items-center gap-2.5 pr-1">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] flex items-center justify-center text-xs font-bold text-white shadow-xs">
-                {userInitial}
-              </div>
-              <span className="hidden md:inline text-xs font-semibold text-stone-700 dark:text-stone-300">
-                {displayName}
-              </span>
+          <div className="flex items-center gap-2 pl-1">
+            <div className="relative" ref={profileRef}>
+              <button
+                type="button"
+                onClick={toggleProfileMenu}
+                className={`flex items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-[#EFECE6] dark:hover:bg-stone-800 ${
+                  showProfileMenu ? 'bg-[#EFECE6] dark:bg-stone-800' : ''
+                }`}
+                title={user?.email ? `Signed in as ${user.email}` : 'Profile'}
+                aria-expanded={showProfileMenu}
+                aria-haspopup="true"
+              >
+                {user?.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={displayName}
+                    className="w-8 h-8 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700 shadow-xs"
+                  />
+                ) : (
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] flex items-center justify-center text-xs font-bold text-white shadow-xs">
+                    {userInitial}
+                  </div>
+                )}
+                <span className="hidden md:inline text-xs font-semibold text-stone-700 dark:text-stone-300 max-w-[120px] truncate">
+                  {displayName}
+                </span>
+                <ChevronDown
+                  className={`hidden md:block w-3.5 h-3.5 text-stone-400 transition-transform ${
+                    showProfileMenu ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {showProfileMenu && (
+                <div className="absolute right-0 mt-2.5 w-72 bg-[#FFFDF9] dark:bg-stone-900 rounded-2xl shadow-xl border border-[#E7E5E0] dark:border-stone-800 overflow-hidden z-50">
+                  <div className="p-4 border-b border-[#E7E5E0] dark:border-stone-800 bg-[#FAF8F4] dark:bg-stone-900/80">
+                    <div className="flex items-center gap-3.5">
+                      <div className="relative shrink-0">
+                        {user?.avatarUrl ? (
+                          <img
+                            src={user.avatarUrl}
+                            alt={displayName}
+                            className="w-14 h-14 rounded-full object-cover border-2 border-[#E7E5E0] dark:border-stone-700 shadow-xs"
+                          />
+                        ) : (
+                          <div className="w-14 h-14 rounded-full bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] flex items-center justify-center text-lg font-bold text-white shadow-xs">
+                            {userInitial}
+                          </div>
+                        )}
+                        {onUpdateAvatar && (
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={isUpdatingAvatar}
+                            className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#C86D3B] hover:bg-[#b55e2e] text-white flex items-center justify-center shadow-sm border-2 border-[#FFFDF9] dark:border-stone-900 transition disabled:opacity-60"
+                            title="Upload profile photo"
+                            aria-label="Upload profile photo"
+                          >
+                            <Camera className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-sm font-bold text-stone-900 dark:text-stone-100 truncate">
+                            {displayName}
+                          </p>
+                          {user?.role && (
+                            <span className="shrink-0 rounded-full bg-[#EFECE6] dark:bg-stone-800 px-2 py-0.5 text-[10px] font-semibold text-stone-600 dark:text-stone-300">
+                              {user.role}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400">
+                          <Mail className="w-3 h-3 shrink-0 text-[#C86D3B]" />
+                          <span className="truncate" title={user?.email || ''}>
+                            {user?.email || 'No email available'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {onUpdateAvatar && (
+                    <div className="p-3 space-y-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={handleAvatarFileChange}
+                        className="hidden"
+                      />
+
+                      {avatarError && (
+                        <p className="rounded-lg bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                          {avatarError}
+                        </p>
+                      )}
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={isUpdatingAvatar}
+                          className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-[#EFECE6] hover:bg-[#E5E0D7] dark:bg-stone-800 dark:hover:bg-stone-700 px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 transition disabled:opacity-60"
+                        >
+                          <Camera className="w-3.5 h-3.5 text-[#C86D3B]" />
+                          {isUpdatingAvatar
+                            ? 'Saving...'
+                            : user?.avatarUrl
+                              ? 'Change Photo'
+                              : 'Add Photo'}
+                        </button>
+
+                        {user?.avatarUrl && (
+                          <button
+                            type="button"
+                            onClick={handleRemoveAvatar}
+                            disabled={isUpdatingAvatar}
+                            className="flex items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition disabled:opacity-60"
+                            title="Remove photo"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <p className="text-[10px] text-stone-400 dark:text-stone-500 text-center">
+                        PNG, JPG or WebP · Max 2 MB
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             {onLogout && (
               <button

@@ -17,14 +17,26 @@ async function syncUserProfile(authUser, { updateLoginTimestamp = false } = {}) 
     role: 'Member',
     theme: 'light',
     view_mode: 'board',
+    avatar_url: null,
   };
 
   try {
-    const { data: existingProfile, error: fetchError } = await supabase
+    let { data: existingProfile, error: fetchError } = await supabase
       .from('profiles')
-      .select('id, name, email, role, theme, view_mode')
+      .select('id, name, email, role, theme, view_mode, avatar_url')
       .eq('id', authUser.id)
       .maybeSingle();
+
+    if (fetchError) {
+      // Fallback if avatar_url column has not been added to public.profiles yet
+      const retry = await supabase
+        .from('profiles')
+        .select('id, name, email, role, theme, view_mode')
+        .eq('id', authUser.id)
+        .maybeSingle();
+      existingProfile = retry.data ? { ...retry.data, avatar_url: null } : null;
+      fetchError = retry.error;
+    }
 
     if (fetchError) {
       console.warn('Supabase profiles lookup skipped:', fetchError.message);
@@ -34,8 +46,9 @@ async function syncUserProfile(authUser, { updateLoginTimestamp = false } = {}) 
     const now = new Date().toISOString();
 
     if (!existingProfile) {
+      const { avatar_url: _omitAvatar, ...baseProfile } = fallbackProfile;
       const newProfile = {
-        ...fallbackProfile,
+        ...baseProfile,
         ...(updateLoginTimestamp ? { last_login_at: now } : {}),
       };
       const { data: inserted, error: insertError } = await supabase
@@ -84,6 +97,7 @@ function buildSession(supabaseSession, profile) {
       role: profile?.role || 'Member',
       theme: profile?.theme === 'dark' ? 'dark' : 'light',
       viewMode: profile?.view_mode === 'list' ? 'list' : 'board',
+      avatarUrl: profile?.avatar_url || null,
     },
   };
 }
@@ -258,9 +272,9 @@ export async function resendSignUpOtp({ email, captchaToken }) {
   }
 }
 
-// 5. Update user preference columns (theme, view_mode) in Supabase public.profiles
+// 5. Update user preference/profile columns (theme, view_mode, avatar_url) in Supabase public.profiles
 export async function updateUserPreference(userId, updates) {
-  if (!userId || !updates || Object.keys(updates).length === 0) return;
+  if (!userId || !updates || Object.keys(updates).length === 0) return { error: null };
   const { error } = await supabase
     .from('profiles')
     .update(updates)
@@ -268,7 +282,9 @@ export async function updateUserPreference(userId, updates) {
 
   if (error) {
     console.warn('Supabase preference update skipped:', error.message);
+    return { error };
   }
+  return { error: null };
 }
 
 // 6. Send password reset email link

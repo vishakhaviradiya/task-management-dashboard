@@ -97,15 +97,35 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
       // 1. Prefer SECURITY DEFINER RPC `get_registered_users()` (returns all auth.users for Admins)
       const { data: rpcData, error: rpcError } = await supabase.rpc('get_registered_users');
       if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
-        setRegisteredUsers(rpcData.filter((u) => u?.id && u?.email).map(normalizeUserFromDb));
+        let avatarMap = {};
+        const { data: avatarRows, error: avatarErr } = await supabase
+          .from('profiles')
+          .select('id, avatar_url');
+        if (!avatarErr && Array.isArray(avatarRows)) {
+          avatarMap = Object.fromEntries(avatarRows.map((row) => [row.id, row.avatar_url || null]));
+        }
+        setRegisteredUsers(
+          rpcData
+            .filter((u) => u?.id && u?.email)
+            .map((u) => normalizeUserFromDb({ ...u, avatar_url: u.avatar_url || avatarMap[u.id] || null }))
+        );
         return;
       }
 
       // 2. Fallback to public.profiles (needed for non-Admin members or when RPC returns empty)
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('profiles')
-        .select('id, name, email, role')
+        .select('id, name, email, role, avatar_url')
         .order('name', { ascending: true });
+
+      if (error) {
+        const retry = await supabase
+          .from('profiles')
+          .select('id, name, email, role')
+          .order('name', { ascending: true });
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error) {
         console.warn('Supabase fetch profiles skipped:', error.message);
