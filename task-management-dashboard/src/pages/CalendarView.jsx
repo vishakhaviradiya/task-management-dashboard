@@ -1,7 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { formatTaskId, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
+import { supabase } from '../utils/supabaseClient';
+
+const EVENT_TYPES = [
+  {
+    id: 'release',
+    label: 'Release Day',
+    pill: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+    dot: 'bg-blue-500',
+  },
+  {
+    id: 'leave',
+    label: 'Leave',
+    pill: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
+    dot: 'bg-purple-500',
+  },
+  {
+    id: 'meeting',
+    label: 'Meeting',
+    pill: 'bg-cyan-100 text-cyan-800 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800',
+    dot: 'bg-cyan-500',
+  },
+];
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -72,7 +94,17 @@ const getDueHighlight = (task, todayKey) => {
   return null;
 };
 
-export default function CalendarView({ tasks = [], onUpdateTask }) {
+export default function CalendarView({
+  tasks = [],
+  onUpdateTask,
+  members = [],
+  currentUserName = '',
+  currentUserId = null,
+  projectId = null,
+  onOpenCreateTask,
+  onNotify,
+  onRecordActivity,
+}) {
   const navigate = useNavigate();
   const [currentMonth, setCurrentMonth] = useState(() => {
     const today = new Date();
@@ -83,16 +115,129 @@ export default function CalendarView({ tasks = [], onUpdateTask }) {
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dragOverDateKey, setDragOverDateKey] = useState(null);
 
+  // Filters
+  const [onlyMyTasks, setOnlyMyTasks] = useState(false);
+  const [memberFilter, setMemberFilter] = useState('all');
+  const [hideDone, setHideDone] = useState(false);
+
+  // Team Calendar Events (Release Day, Leave, Meeting)
+  const [events, setEvents] = useState([]);
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventType, setEventType] = useState('release');
+
+  const fetchEvents = useCallback(async () => {
+    if (!currentUserId) {
+      setEvents([]);
+      return;
+    }
+    try {
+      let query = supabase
+        .from('calendar_events')
+        .select('*')
+        .order('event_date', { ascending: true });
+      if (projectId) query = query.eq('project_id', projectId);
+      const { data, error } = await query;
+      if (error) {
+        console.warn('Calendar events fetch skipped:', error.message);
+        return;
+      }
+      setEvents(data || []);
+    } catch (err) {
+      console.warn('Calendar events error:', err);
+    }
+  }, [currentUserId, projectId]);
+
+  useEffect(() => {
+    fetchEvents();
+  }, [fetchEvents]);
+
+  const handleAddEvent = async (e) => {
+    e.preventDefault();
+    const cleanTitle = eventTitle.trim();
+    if (!cleanTitle || !selectedDateKey) return;
+
+    const newEvent = {
+      id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      project_id: projectId || null,
+      title: cleanTitle,
+      event_date: selectedDateKey,
+      type: eventType,
+      created_by: currentUserId || null,
+    };
+
+    setEvents((prev) => [...prev, newEvent]);
+    setEventTitle('');
+    setShowEventForm(false);
+
+    if (currentUserId) {
+      const { error } = await supabase.from('calendar_events').insert([newEvent]);
+      if (error) {
+        console.error('Supabase add calendar event error:', error.message);
+        onNotify?.('error', 'Failed to Save Event', error.message);
+        fetchEvents();
+        return;
+      }
+    }
+    const typeLabel = EVENT_TYPES.find((t) => t.id === eventType)?.label || eventType;
+    onRecordActivity?.('calendar_event', cleanTitle, `added ${typeLabel} event on ${selectedDateKey}`);
+    onNotify?.('success', 'Event Added', `"${cleanTitle}" added on ${selectedDateKey}.`);
+  };
+
+  const handleDeleteEvent = async (evt) => {
+    setEvents((prev) => prev.filter((item) => item.id !== evt.id));
+    if (currentUserId) {
+      const { error } = await supabase.from('calendar_events').delete().eq('id', evt.id);
+      if (error) {
+        onNotify?.('error', 'Failed to Delete Event', error.message);
+        fetchEvents();
+        return;
+      }
+    }
+    onRecordActivity?.('calendar_event', evt.title, `removed event on ${evt.event_date}`);
+  };
+
+  const filteredTasks = useMemo(() => {
+    const me = (currentUserName || '').trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (hideDone && task.status === 'done') return false;
+      const assignees = Array.isArray(task.assignees) ? task.assignees : [];
+      if (onlyMyTasks && me) {
+        const isMine = assignees.some((a) => String(a || '').trim().toLowerCase() === me);
+        if (!isMine) return false;
+      }
+      if (memberFilter !== 'all') {
+        const target = memberFilter.trim().toLowerCase();
+        const matchesMember = assignees.some(
+          (a) => String(a || '').trim().toLowerCase() === target
+        );
+        if (!matchesMember) return false;
+      }
+      return true;
+    });
+  }, [tasks, hideDone, onlyMyTasks, memberFilter, currentUserName]);
+
+  const eventsByDate = useMemo(() => {
+    const map = new Map();
+    events.forEach((evt) => {
+      if (!evt?.event_date) return;
+      const list = map.get(evt.event_date) || [];
+      list.push(evt);
+      map.set(evt.event_date, list);
+    });
+    return map;
+  }, [events]);
+
   const tasksByDate = useMemo(() => {
     const result = new Map();
-    tasks.forEach((task) => {
+    filteredTasks.forEach((task) => {
       if (!task.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) return;
       const dateTasks = result.get(task.dueDate) || [];
       dateTasks.push(task);
       result.set(task.dueDate, dateTasks);
     });
     return result;
-  }, [tasks]);
+  }, [filteredTasks]);
 
   const calendarDays = useMemo(() => {
     const firstDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
@@ -201,6 +346,64 @@ export default function CalendarView({ tasks = [], onUpdateTask }) {
         </div>
       </header>
 
+      {/* Filter Bar */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 shadow-xs dark:border-stone-800 dark:bg-stone-900">
+        <div className="inline-flex rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] p-0.5 dark:border-stone-700 dark:bg-stone-800">
+          <button
+            type="button"
+            onClick={() => setOnlyMyTasks(false)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              !onlyMyTasks
+                ? 'bg-[#C86D3B] text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900 dark:text-stone-300'
+            }`}
+          >
+            All Tasks
+          </button>
+          <button
+            type="button"
+            onClick={() => setOnlyMyTasks(true)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              onlyMyTasks
+                ? 'bg-[#C86D3B] text-white shadow-xs'
+                : 'text-stone-600 hover:text-stone-900 dark:text-stone-300'
+            }`}
+          >
+            My Tasks
+          </button>
+        </div>
+
+        <select
+          value={memberFilter}
+          onChange={(e) => setMemberFilter(e.target.value)}
+          aria-label="Filter by member"
+          className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-stone-700 outline-none focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
+        >
+          <option value="all">All Members</option>
+          {members.map((m) => (
+            <option key={m.id} value={m.name}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={() => setHideDone((prev) => !prev)}
+          className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+            hideDone
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+              : 'border-[#E7E5E0] bg-[#FAF8F4] text-stone-600 hover:text-stone-900 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300'
+          }`}
+        >
+          {hideDone ? 'Showing Pending Only' : 'Hide Done'}
+        </button>
+
+        <span className="ml-auto text-[11px] font-medium text-stone-400">
+          {filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'}
+        </span>
+      </div>
+
       <div
         className={`grid gap-5 ${
           selectedDateKey ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''
@@ -307,6 +510,19 @@ export default function CalendarView({ tasks = [], onUpdateTask }) {
                       </div>
 
                       <div className="space-y-1">
+                        {(eventsByDate.get(dateKey) || []).slice(0, 2).map((evt) => {
+                          const cfg = EVENT_TYPES.find((t) => t.id === evt.type) || EVENT_TYPES[0];
+                          return (
+                            <div
+                              key={evt.id}
+                              title={`${cfg.label}: ${evt.title}`}
+                              className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${cfg.pill}`}
+                            >
+                              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${cfg.dot}`} />
+                              <span className="truncate">{evt.title}</span>
+                            </div>
+                          );
+                        })}
                         {dateTasks.slice(0, 3).map((task) => {
                           const dueHighlight = getDueHighlight(task, todayKey);
                           const isBeingDragged = draggedTaskId === task.id || String(draggedTaskId) === String(task.id);
@@ -389,6 +605,89 @@ export default function CalendarView({ tasks = [], onUpdateTask }) {
               <X className="h-4 w-4" />
             </button>
           </div>
+
+          {/* Quick Actions: + Add Task & + Event */}
+          <div className="mt-3 flex items-center gap-2">
+            {onOpenCreateTask && (
+              <button
+                type="button"
+                onClick={() => onOpenCreateTask(selectedDateKey)}
+                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#C86D3B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B45D2E]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Task
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowEventForm((prev) => !prev)}
+              className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Event
+            </button>
+          </div>
+
+          {showEventForm && (
+            <form
+              onSubmit={handleAddEvent}
+              className="mt-3 space-y-2 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] p-3 dark:border-stone-800 dark:bg-stone-950/60"
+            >
+              <input
+                type="text"
+                required
+                value={eventTitle}
+                onChange={(e) => setEventTitle(e.target.value)}
+                placeholder="e.g. Release v1.2, Team Leave"
+                className="w-full rounded-lg border border-[#E7E5E0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs text-stone-900 outline-none focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+              />
+              <div className="flex items-center gap-2">
+                <select
+                  value={eventType}
+                  onChange={(e) => setEventType(e.target.value)}
+                  className="flex-1 rounded-lg border border-[#E7E5E0] bg-[#FFFDF9] px-2 py-1.5 text-xs font-medium text-stone-700 outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+                >
+                  {EVENT_TYPES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#C86D3B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#B45D2E]"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Events for selected date */}
+          {(eventsByDate.get(selectedDateKey) || []).length > 0 && (
+            <div className="mt-3 space-y-1.5">
+              <p className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">Events</p>
+              {(eventsByDate.get(selectedDateKey) || []).map((evt) => {
+                const cfg = EVENT_TYPES.find((t) => t.id === evt.type) || EVENT_TYPES[0];
+                return (
+                  <div
+                    key={evt.id}
+                    className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${cfg.pill}`}
+                  >
+                    <span className="truncate">{evt.title}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteEvent(evt)}
+                      aria-label={`Delete ${evt.title}`}
+                      className="shrink-0 opacity-70 hover:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {selectedDateTasks.length > 0 ? (
             <div className="mt-3 space-y-2">
@@ -508,6 +807,15 @@ export default function CalendarView({ tasks = [], onUpdateTask }) {
             <span key={key} className="inline-flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-full ${highlight.marker}`} />
               {highlight.label}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="font-semibold text-stone-700 dark:text-stone-300">Events:</span>
+          {EVENT_TYPES.map((evt) => (
+            <span key={evt.id} className="inline-flex items-center gap-1.5">
+              <span className={`h-2.5 w-2.5 rounded-full ${evt.dot}`} />
+              {evt.label}
             </span>
           ))}
         </div>

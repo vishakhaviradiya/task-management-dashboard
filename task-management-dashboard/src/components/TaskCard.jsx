@@ -128,7 +128,7 @@ export default function TaskCard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onClick={handleCardClick}
-      className={`group relative bg-[#FFFDF9] dark:bg-stone-900/95 rounded-2xl p-3.5 border shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer select-none flex flex-col justify-between h-[185px] ${isSelected
+      className={`group relative bg-[#FFFDF9] dark:bg-stone-900/95 rounded-2xl p-3.5 border shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer select-none flex flex-col justify-between h-[205px] ${isSelected
         ? 'border-[#C86D3B] ring-2 ring-[#C86D3B]/20 bg-amber-50/30 dark:bg-amber-950/20'
         : 'border-[#E7E5E0] dark:border-stone-800 hover:border-[#C86D3B]/50 dark:hover:border-amber-600/50'
         }`}
@@ -323,7 +323,7 @@ export default function TaskCard({
 
         return (
           <div className="mt-2.5 pt-2 border-t border-[#E7E5E0] dark:border-stone-800/80 flex items-center justify-between gap-2">
-            {estimated > 0 ? (
+            {estimated > 0 && (
               <span
                 title={`Estimated: ${estimated}h · Completed: ${completed}h · Remaining: ${remaining}h`}
                 className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
@@ -337,13 +337,16 @@ export default function TaskCard({
                 <Clock className="h-3 w-3" />
                 {overBy > 0 ? `Over ${overBy}h` : `${remaining}h left`}
               </span>
-            ) : (
-              <span />
             )}
 
             {/* Quick status stepper or locked banner */}
             {onMoveStatus && (
-              <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className={`flex flex-1 min-w-0 items-center gap-1 ${
+                  task.status === 'done' ? 'justify-center' : 'justify-end'
+                }`}
+              >
             {/* → Forward button for todo */}
             {task.status === 'todo' && (
               <div className="relative group/tooltip">

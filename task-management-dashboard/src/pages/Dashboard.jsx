@@ -548,7 +548,7 @@ export default function Dashboard({
         </div>
       )}
       {viewMode === 'board' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
           {TASK_STATUSES.map((status) => {
             const columnTasks = filteredAndSortedTasks.filter((t) => t.status === status.id);
             const columnTaskIds = columnTasks.map((task) => task.id);

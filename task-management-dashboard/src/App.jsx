@@ -290,13 +290,17 @@ const [priorityFilter, setPriorityFilter] = useState('all');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // Modal dialog states
-  const [createModal, setCreateModal] = useState({ isOpen: false, defaultStatus: 'todo' });
+  const [createModal, setCreateModal] = useState({
+    isOpen: false,
+    defaultStatus: 'todo',
+    defaultDueDate: '',
+  });
   const [editingTask, setEditingTask] = useState(null);
   const [deletingTask, setDeletingTask] = useState(null);
 
   // Handler to open create task modal
-  const handleOpenCreateModal = useCallback((status = 'todo') => {
-    setCreateModal({ isOpen: true, defaultStatus: status });
+  const handleOpenCreateModal = useCallback((status = 'todo', dueDate = '') => {
+    setCreateModal({ isOpen: true, defaultStatus: status, defaultDueDate: dueDate });
   }, []);
 
   // Handler to submit new task
@@ -515,7 +519,17 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   path="/project/:projectId/calendar"
                   element={
                     canAccessActiveProject ? (
-                      <CalendarView tasks={visibleTasks} onUpdateTask={updateTask} />
+                      <CalendarView
+                        tasks={visibleTasks}
+                        onUpdateTask={updateTask}
+                        members={activeProjectTeamMembers}
+                        currentUserName={activeUserName}
+                        currentUserId={authSession?.user?.id}
+                        projectId={activeProjectId}
+                        onOpenCreateTask={(dateKey) => handleOpenCreateModal('todo', dateKey)}
+                        onNotify={showNotification}
+                        onRecordActivity={recordActivity}
+                      />
                     ) : (
                       <Navigate to="/projects" replace />
                     )
@@ -672,9 +686,9 @@ const [priorityFilter, setPriorityFilter] = useState('all');
       {/* Create Task Modal */}
       <TaskForm
         isOpen={createModal.isOpen}
-        onClose={() => setCreateModal({ isOpen: false, defaultStatus: 'todo' })}
+        onClose={() => setCreateModal({ isOpen: false, defaultStatus: 'todo', defaultDueDate: '' })}
         onSubmit={handleCreateTaskSubmit}
-        initialData={{ status: createModal.defaultStatus }}
+        initialData={{ status: createModal.defaultStatus, dueDate: createModal.defaultDueDate }}
         teamMembers={activeProjectTeamMembers}
         currentUserName={activeUserName}
       />

@@ -48,6 +48,7 @@ export default function TaskForm({
 
   const initialId = initialData?.id || null;
   const initialStatus = initialData?.status || 'todo';
+  const initialDueDate = initialData?.dueDate || '';
 
   // Reset or pre-fill form ONLY when modal opens or the edited task changes
   useEffect(() => {
@@ -75,7 +76,7 @@ export default function TaskForm({
         category: 'design',
         priority: 'medium',
         status: initialStatus,
-        dueDate: new Date().toISOString().split('T')[0],
+        dueDate: initialDueDate || new Date().toISOString().split('T')[0],
         estimated_hours: '',
         assignees: [],
       });
@@ -83,7 +84,7 @@ export default function TaskForm({
     setErrors({});
     setTouched({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialId, initialStatus]);
+  }, [isOpen, initialId, initialStatus, initialDueDate]);
 
   if (!isOpen) return null;
 

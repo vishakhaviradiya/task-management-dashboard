@@ -377,8 +377,13 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     }
 
     const detailChanges = changedKeys.filter(
-      (key) => !['status', 'priority', 'assignees', 'estimated_hours', 'completed_hours'].includes(key)
+      (key) => !['status', 'priority', 'assignees', 'estimated_hours', 'completed_hours', 'dueDate'].includes(key)
     );
+    if (changedKeys.includes('dueDate')) {
+      const oldDue = target.dueDate || 'none';
+      const newDue = updatedData.dueDate || 'none';
+      logActivity('update', updatedTitle, `changed due date from ${oldDue} to ${newDue}`, target.id);
+    }
     if (changedKeys.includes('estimated_hours')) {
       const oldEst = Number(target.estimated_hours) || 0;
       const newEst = Number(updatedData.estimated_hours) || 0;

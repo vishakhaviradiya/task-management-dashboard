@@ -13,6 +13,7 @@ const normalizeProjectMemberFromDb = (row) => ({
   id: row.id,
   projectId: row.project_id,
   userId: row.user_id,
+  memberEmail: row.member_email || '',
   createdAt: row.created_at || new Date().toISOString(),
 });
 
@@ -235,10 +236,14 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
         return false;
       }
 
+      const memberName = user.name || String(user.email || '').split('@')[0] || 'Member';
+      const memberEmail = user.email ? String(user.email).trim().toLowerCase() : '';
+
       const newRow = {
         id: `pm-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         project_id: projectId,
         user_id: user.id,
+        member_email: memberEmail || null,
       };
 
       setProjectMembers((prev) => [...prev, normalizeProjectMemberFromDb(newRow)]);
@@ -254,8 +259,6 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
       }
 
       const projectName = projects.find((p) => p.id === projectId)?.name || 'project';
-      const memberName = user.name || String(user.email || '').split('@')[0] || 'Member';
-      const memberEmail = user.email ? String(user.email).trim().toLowerCase() : '';
       recordActivity?.('project_member_added', memberName, `added to ${projectName}`);
       onNotify?.('success', 'Member Added', `${memberName} added to ${projectName}.`);
 
