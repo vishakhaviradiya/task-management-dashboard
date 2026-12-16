@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckSquare,
-  Square,
   Plus,
   Save,
   FileText,
@@ -20,6 +19,11 @@ import {
   Clock,
   Lock,
   X,
+  ArrowRightLeft,
+  Flag,
+  UserPlus,
+  RotateCcw,
+  Pencil,
 } from 'lucide-react';
 import {
   formatDate,
@@ -31,6 +35,92 @@ import {
 } from '../utils/taskHelpers';
 import ConfirmModal from '../components/ConfirmModal';
 import CommentsSection from '../components/CommentsSection';
+
+/**
+ * Categorize an activity timestamp into Azure-style date buckets.
+ */
+const getHistoryBucket = (timeValue) => {
+  if (!timeValue) return 'Older';
+  const date = new Date(timeValue);
+  if (Number.isNaN(date.getTime())) return 'Older';
+
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const entryStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diffDays = Math.round((todayStart.getTime() - entryStart.getTime()) / 86400000);
+
+  if (diffDays <= 0) return 'Today';
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays <= 7) return 'Last Week';
+  return 'Older';
+};
+
+/**
+ * Return action-specific icon and badge colors for a history entry.
+ */
+const getHistoryActionMeta = (entry) => {
+  const type = String(entry?.type || '').toLowerCase();
+  const msg = String(entry?.message || '').toLowerCase();
+
+  if (type === 'delete' || msg.includes('deleted') || msg.includes('removed') || msg.includes('recycle bin')) {
+    return {
+      Icon: Trash2,
+      badgeClass: 'bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400',
+    };
+  }
+  if (type === 'restore' || msg.includes('restored')) {
+    return {
+      Icon: RotateCcw,
+      badgeClass: 'bg-teal-100 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400',
+    };
+  }
+  if (type === 'create' || msg.includes('created')) {
+    return {
+      Icon: Plus,
+      badgeClass: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
+    };
+  }
+  if (type === 'status' || msg.includes('status') || msg.includes('moved to')) {
+    return {
+      Icon: ArrowRightLeft,
+      badgeClass: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+    };
+  }
+  if (type === 'priority' || msg.includes('priority')) {
+    return {
+      Icon: Flag,
+      badgeClass: 'bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400',
+    };
+  }
+  if (type === 'assign' || msg.includes('assigned')) {
+    return {
+      Icon: UserPlus,
+      badgeClass: 'bg-sky-100 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400',
+    };
+  }
+  if (type === 'comment' || msg.includes('comment')) {
+    return {
+      Icon: MessageSquare,
+      badgeClass: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
+    };
+  }
+  if (msg.includes('hour') || msg.includes('logged')) {
+    return {
+      Icon: Clock,
+      badgeClass: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300',
+    };
+  }
+  if (msg.includes('subtask')) {
+    return {
+      Icon: CheckSquare,
+      badgeClass: 'bg-orange-100 text-[#C86D3B] dark:bg-amber-950/60 dark:text-amber-300',
+    };
+  }
+  return {
+    Icon: Pencil,
+    badgeClass: 'bg-[#EFECE6] text-stone-600 dark:bg-stone-800 dark:text-stone-300',
+  };
+};
 
 /**
  * TaskDetails Page.
@@ -46,7 +136,6 @@ export default function TaskDetails({
   onUpdateTask,
   onDeleteTask,
   onUpdateSubtask,
-  onToggleSubtask,
   onAddComment,
   onDeleteComment,
   onUpdateComment,
@@ -69,8 +158,11 @@ export default function TaskDetails({
   const [activeTab, setActiveTab] = useState('details');
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [isHistoryDrawerOpen, setIsHistoryDrawerOpen] = useState(false);
+  const [collapsedHistoryGroups, setCollapsedHistoryGroups] = useState({});
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [logHoursInput, setLogHoursInput] = useState('');
+  const [draggedSubtaskId, setDraggedSubtaskId] = useState(null);
+  const [dragOverSubtaskColumn, setDragOverSubtaskColumn] = useState(null);
   const datePickerRef = useRef(null);
 
   useEffect(() => {
@@ -743,11 +835,43 @@ export default function TaskDetails({
               const columnSubtasks = (task.subtasks || []).filter(
                 (st) => (st.status || (st.completed ? 'done' : 'todo')) === column.id
               );
+              const isDropTarget = dragOverSubtaskColumn === column.id;
 
               return (
                 <div
                   key={column.id}
-                  className="rounded-2xl bg-slate-50/80 dark:bg-stone-800/40 border border-stone-200/70 dark:border-stone-700/60 p-2.5 flex flex-col gap-2"
+                  onDragOver={(e) => {
+                    if (isTaskLocked || !onUpdateSubtask) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (dragOverSubtaskColumn !== column.id) {
+                      setDragOverSubtaskColumn(column.id);
+                    }
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget)) {
+                      setDragOverSubtaskColumn(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragOverSubtaskColumn(null);
+                    const droppedId = e.dataTransfer.getData('text/plain') || draggedSubtaskId;
+                    setDraggedSubtaskId(null);
+                    if (isTaskLocked || !onUpdateSubtask || !droppedId) return;
+                    const droppedSubtask = (task.subtasks || []).find((st) => st.id === droppedId);
+                    if (!droppedSubtask) return;
+                    const currentStatus =
+                      droppedSubtask.status || (droppedSubtask.completed ? 'done' : 'todo');
+                    if (currentStatus !== column.id) {
+                      onUpdateSubtask(task.id, droppedId, { status: column.id });
+                    }
+                  }}
+                  className={`rounded-2xl p-2.5 flex flex-col gap-2 border transition-all min-h-[140px] ${
+                    isDropTarget
+                      ? 'border-[#C86D3B] bg-amber-50/50 dark:bg-amber-950/25 ring-2 ring-[#C86D3B]/20'
+                      : 'bg-slate-50/80 dark:bg-stone-800/40 border-stone-200/70 dark:border-stone-700/60'
+                  }`}
                 >
                   {/* Column Header */}
                   <div className="flex items-center justify-between px-1 py-0.5">
@@ -765,44 +889,37 @@ export default function TaskDetails({
                   <div className="space-y-2 max-h-[calc(100vh-25rem)] overflow-y-auto pr-0.5">
                     {columnSubtasks.length > 0 ? (
                       columnSubtasks.map((subtask) => {
-                        const isDone = column.id === 'done';
+                        const canDrag = !isTaskLocked && Boolean(onUpdateSubtask);
+                        const isDragging = draggedSubtaskId === subtask.id;
 
                         return (
                           <div
                             key={subtask.id}
+                            draggable={canDrag}
+                            onDragStart={(e) => {
+                              if (!canDrag) return;
+                              e.dataTransfer.setData('text/plain', subtask.id);
+                              e.dataTransfer.effectAllowed = 'move';
+                              setDraggedSubtaskId(subtask.id);
+                            }}
+                            onDragEnd={() => {
+                              setDraggedSubtaskId(null);
+                              setDragOverSubtaskColumn(null);
+                            }}
                             onClick={() => navigate(`/task/${task.id}/subtask/${subtask.id}`)}
-                            className="group/card rounded-xl bg-[#FFFDF9] dark:bg-stone-900/90 border border-[#E7E5E0] dark:border-stone-700/60 p-2.5 shadow-xs hover:border-[#C86D3B]/50 dark:hover:border-amber-600/50 transition space-y-2 cursor-pointer"
+                            className={`group/card rounded-xl bg-[#FFFDF9] dark:bg-stone-900/90 border border-[#E7E5E0] dark:border-stone-700/60 p-2.5 shadow-xs hover:border-[#C86D3B]/50 dark:hover:border-amber-600/50 transition space-y-2 ${
+                              canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                            } ${isDragging ? 'opacity-50 scale-[0.98]' : ''}`}
                           >
-                            <div className="flex items-start gap-2">
-                              <button
-                                type="button"
-                                disabled={isTaskLocked}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (isTaskLocked) return;
-                                  onToggleSubtask?.(task.id, subtask.id);
-                                }}
-                                className={`mt-0.5 text-stone-400 transition shrink-0 ${
-                                  isTaskLocked ? 'cursor-not-allowed opacity-60' : 'hover:text-[#C86D3B]'
-                                }`}
-                                title={isTaskLocked ? 'Task is locked' : isDone ? 'Mark as To Do' : 'Mark as Done'}
-                              >
-                                {isDone ? (
-                                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                                ) : (
-                                  <Square className="w-4 h-4 text-stone-300 dark:text-stone-600" />
-                                )}
-                              </button>
-                              <div className="min-w-0 flex-1">
-                                <span className="text-xs font-semibold block text-stone-800 dark:text-stone-200 group-hover/card:text-[#C86D3B] dark:group-hover/card:text-amber-400 transition">
-                                  {subtask.title}
-                                </span>
-                                {subtask.description && (
-                                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1">
-                                    {subtask.description}
-                                  </p>
-                                )}
-                              </div>
+                            <div className="min-w-0">
+                              <span className="text-xs font-semibold block text-stone-800 dark:text-stone-200 group-hover/card:text-[#C86D3B] dark:group-hover/card:text-amber-400 transition">
+                                {subtask.title}
+                              </span>
+                              {subtask.description && (
+                                <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-1">
+                                  {subtask.description}
+                                </p>
+                              )}
                             </div>
 
                             {/* Compact Assignee Badge & Status Stepper */}
@@ -938,38 +1055,99 @@ export default function TaskDetails({
                     </p>
                   </div>
                 ) : (
-                  <div className="relative space-y-4 pl-5 before:absolute before:left-[9px] before:top-2 before:bottom-2 before:w-px before:bg-[#E7E5E0] dark:before:bg-stone-800">
-                    {taskHistory.map((entry) => {
-                      const actor = entry.user || 'User';
-                      const timeObj = entry.time ? new Date(entry.time) : null;
-                      const timeLabel =
-                        timeObj && !Number.isNaN(timeObj.getTime())
-                          ? timeObj.toLocaleString(undefined, {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })
-                          : 'Unknown time';
+                  <div className="space-y-4">
+                    {['Today', 'Yesterday', 'Last Week', 'Older'].map((groupName) => {
+                      const groupEntries = taskHistory.filter(
+                        (entry) => getHistoryBucket(entry.time) === groupName
+                      );
+                      if (groupEntries.length === 0) return null;
+                      const isCollapsed = Boolean(collapsedHistoryGroups[groupName]);
 
                       return (
-                        <div key={entry.id} className="relative flex items-start gap-3">
-                          <span className="absolute -left-5 mt-2 h-2.5 w-2.5 rounded-full border-2 border-[#FFFDF9] bg-[#C86D3B] dark:border-stone-900" />
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100/80 text-[11px] font-bold text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300">
-                            {actor.slice(0, 2).toUpperCase()}
-                          </div>
-                          <div className="min-w-0 flex-1 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 dark:border-stone-800 dark:bg-stone-950/60">
-                            <p className="text-xs text-stone-700 dark:text-stone-200">
-                              <span className="font-bold text-stone-900 dark:text-stone-100">
-                                {actor}
-                              </span>{' '}
-                              <span>{entry.message}</span>
-                            </p>
-                            <p className="mt-1 text-[11px] text-stone-400 dark:text-stone-500">
-                              {timeLabel}
-                            </p>
-                          </div>
+                        <div key={groupName} className="space-y-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCollapsedHistoryGroups((prev) => ({
+                                ...prev,
+                                [groupName]: !prev[groupName],
+                              }))
+                            }
+                            className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left transition hover:bg-[#EFECE6]/70 dark:hover:bg-stone-800/70"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              {isCollapsed ? (
+                                <ChevronRight className="h-4 w-4 text-stone-400" />
+                              ) : (
+                                <ChevronDown className="h-4 w-4 text-stone-500" />
+                              )}
+                              <span className="text-xs font-bold uppercase tracking-wider text-stone-700 dark:text-stone-200">
+                                {groupName}
+                              </span>
+                            </div>
+                            <span className="rounded-full bg-[#EFECE6] px-2 py-0.5 text-[10px] font-bold text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                              {groupEntries.length}
+                            </span>
+                          </button>
+
+                          {!isCollapsed && (
+                            <div className="space-y-2 pl-1">
+                              {groupEntries.map((entry) => {
+                                const actor = entry.user || 'User';
+                                const { Icon: ActionIcon, badgeClass } = getHistoryActionMeta(entry);
+                                const timeObj = entry.time ? new Date(entry.time) : null;
+                                const isValidTime = timeObj && !Number.isNaN(timeObj.getTime());
+                                const timeOnly = isValidTime
+                                  ? timeObj.toLocaleTimeString(undefined, {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })
+                                  : '--:--';
+                                const dateOnly = isValidTime
+                                  ? timeObj.toLocaleDateString(undefined, {
+                                      day: 'numeric',
+                                      month: 'short',
+                                      year: 'numeric',
+                                    })
+                                  : 'Unknown date';
+
+                                return (
+                                  <div
+                                    key={entry.id}
+                                    className="flex items-start justify-between gap-3 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 dark:border-stone-800 dark:bg-stone-950/60"
+                                  >
+                                    {/* Left: Action icon + user & detail */}
+                                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                                      <div
+                                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${badgeClass}`}
+                                        title={entry.type || 'update'}
+                                      >
+                                        <ActionIcon className="h-3.5 w-3.5" />
+                                      </div>
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-xs leading-relaxed text-stone-700 dark:text-stone-200">
+                                          <span className="font-bold text-stone-900 dark:text-stone-100">
+                                            {actor}
+                                          </span>{' '}
+                                          <span>{entry.message}</span>
+                                        </p>
+                                      </div>
+                                    </div>
+
+                                    {/* Right: Time & Date */}
+                                    <div className="shrink-0 text-right">
+                                      <p className="text-[11px] font-semibold text-stone-700 dark:text-stone-300">
+                                        {timeOnly}
+                                      </p>
+                                      <p className="text-[10px] text-stone-400 dark:text-stone-500">
+                                        {dateOnly}
+                                      </p>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
