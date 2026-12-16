@@ -37,6 +37,7 @@ export default function TaskForm({
     priority: 'medium',
     status: 'todo',
     dueDate: '',
+    estimated_hours: '',
     assignees: [],
   });
 
@@ -59,6 +60,10 @@ export default function TaskForm({
         priority: initialData.priority || 'medium',
         status: initialData.status || 'todo',
         dueDate: initialData.dueDate || '',
+        estimated_hours:
+          initialData.estimated_hours !== undefined && Number(initialData.estimated_hours) > 0
+            ? String(initialData.estimated_hours)
+            : '',
         assignees: Array.isArray(initialData.assignees)
           ? initialData.assignees.slice(0, 1)
           : [],
@@ -71,6 +76,7 @@ export default function TaskForm({
         priority: 'medium',
         status: initialStatus,
         dueDate: new Date().toISOString().split('T')[0],
+        estimated_hours: '',
         assignees: [],
       });
     }
@@ -288,8 +294,8 @@ export default function TaskForm({
             </div>
           </div>
 
-          {/* Status & Due Date Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Status, Due Date & Estimated Hours Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Status <span className="text-rose-500">*</span>
@@ -335,6 +341,23 @@ export default function TaskForm({
                   <AlertCircle className="w-3.5 h-3.5" /> {errors.dueDate}
                 </p>
               )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
+                Estimated (Hrs)
+              </label>
+              <input
+                type="number"
+                name="estimated_hours"
+                min="0"
+                step="0.5"
+                disabled={isDoneTask}
+                value={formData.estimated_hours}
+                onChange={handleChange}
+                placeholder="e.g. 5"
+                className="w-full px-4 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:border-[#C86D3B] focus:ring-indigo-200 dark:focus:ring-indigo-950 disabled:cursor-not-allowed disabled:opacity-70"
+              />
             </div>
           </div>
 

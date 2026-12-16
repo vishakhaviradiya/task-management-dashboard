@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, ChevronDown, Lock } from 'lucide-react';
+import { Calendar, Clock, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, ChevronDown, Lock } from 'lucide-react';
 import { formatDate, formatTaskId, getAssigneeLabel, CURRENT_USER_NAME, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 /**
  * TaskCard Component.
@@ -309,11 +309,41 @@ export default function TaskCard({
         )}
       </div>
 
-      {/* Footer: Quick Status transition / Locked Info */}
-      {onMoveStatus && (
-      <div className="mt-2.5 pt-2 border-t border-[#E7E5E0] dark:border-stone-800/80 flex items-center justify-end">
-        {/* Quick status stepper or locked banner */}
-          <div onClick={(e) => e.stopPropagation()} className="w-full flex items-center justify-end gap-1">
+      {/* Footer: Remaining Hours badge (Azure DevOps style) + Quick Status transition */}
+      {(() => {
+        const estimated = Number(task.estimated_hours) || 0;
+        const completed = Number(task.completed_hours) || 0;
+        const remaining = Math.max(0, Math.round((estimated - completed) * 100) / 100);
+        const overBy =
+          estimated > 0 && completed > estimated
+            ? Math.round((completed - estimated) * 100) / 100
+            : 0;
+
+        if (!onMoveStatus && estimated <= 0) return null;
+
+        return (
+          <div className="mt-2.5 pt-2 border-t border-[#E7E5E0] dark:border-stone-800/80 flex items-center justify-between gap-2">
+            {estimated > 0 ? (
+              <span
+                title={`Estimated: ${estimated}h · Completed: ${completed}h · Remaining: ${remaining}h`}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                  overBy > 0
+                    ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300'
+                    : remaining === 0
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300'
+                    : 'border-amber-200 bg-amber-50 text-[#9E4F24] dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300'
+                }`}
+              >
+                <Clock className="h-3 w-3" />
+                {overBy > 0 ? `Over ${overBy}h` : `${remaining}h left`}
+              </span>
+            ) : (
+              <span />
+            )}
+
+            {/* Quick status stepper or locked banner */}
+            {onMoveStatus && (
+              <div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end gap-1">
             {/* → Forward button for todo */}
             {task.status === 'todo' && (
               <div className="relative group/tooltip">
@@ -360,9 +390,11 @@ export default function TaskCard({
                 <span className="truncate">Completed • Title & Description editable</span>
               </div>
             )}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

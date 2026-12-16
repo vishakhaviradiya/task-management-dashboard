@@ -20,6 +20,8 @@ const DB_TASK_COLUMNS = [
   'tags',
   'subtasks',
   'comments',
+  'estimated_hours',
+  'completed_hours',
 ];
 
 const normalizeTaskFromDb = (row) => ({
@@ -28,6 +30,8 @@ const normalizeTaskFromDb = (row) => ({
   tags: Array.isArray(row?.tags) ? row.tags : [],
   subtasks: Array.isArray(row?.subtasks) ? row.subtasks : [],
   comments: Array.isArray(row?.comments) ? row.comments : [],
+  estimated_hours: Number(row?.estimated_hours) || 0,
+  completed_hours: Number(row?.completed_hours) || 0,
   deletedAt: row?.deleted_at || row?.deletedAt || null,
   deletedBy: row?.deleted_by || row?.deletedBy || null,
 });
@@ -270,6 +274,8 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       tags: newTaskData.tags || ['Project'],
       subtasks: Array.isArray(newTaskData.subtasks) ? newTaskData.subtasks : [],
       comments: Array.isArray(newTaskData.comments) ? newTaskData.comments : [],
+      estimated_hours: Number(newTaskData.estimated_hours) || 0,
+      completed_hours: Number(newTaskData.completed_hours) || 0,
       deleted_at: null,
     };
 
@@ -371,8 +377,13 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     }
 
     const detailChanges = changedKeys.filter(
-      (key) => !['status', 'priority', 'assignees'].includes(key)
+      (key) => !['status', 'priority', 'assignees', 'estimated_hours', 'completed_hours'].includes(key)
     );
+    if (changedKeys.includes('estimated_hours')) {
+      const oldEst = Number(target.estimated_hours) || 0;
+      const newEst = Number(updatedData.estimated_hours) || 0;
+      logActivity('update', updatedTitle, `changed estimated hours from ${oldEst}h to ${newEst}h`, target.id);
+    }
     if (detailChanges.length > 0) {
       logActivity('update', updatedTitle, 'updated task details', target.id);
     }
@@ -825,6 +836,43 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     return affectedTasks.length;
   }, [tasks, persistTaskUpdate, logActivity]);
 
+  // Log work hours on a task (adds to completed_hours; remaining auto-calculates)
+  const logTaskHours = useCallback((taskId, hoursToAdd) => {
+    const target = (tasks || []).find((task) => task.id === taskId || String(task.id) === String(taskId));
+    if (!target) return false;
+    const delta = Number(hoursToAdd);
+    if (!Number.isFinite(delta) || delta <= 0) {
+      onNotify?.('error', 'Invalid Hours', 'Please enter hours greater than 0.');
+      return false;
+    }
+
+    const oldCompleted = Number(target.completed_hours) || 0;
+    const estimated = Number(target.estimated_hours) || 0;
+    const nextCompleted = Math.round((oldCompleted + delta) * 100) / 100;
+    const remaining = Math.max(0, Math.round((estimated - nextCompleted) * 100) / 100);
+    const updatedAt = new Date().toISOString();
+
+    setTasks((prevTasks) =>
+      (prevTasks || []).map((task) =>
+        task.id === target.id ? { ...task, completed_hours: nextCompleted, updatedAt } : task
+      )
+    );
+
+    persistTaskUpdate(
+      target.id,
+      { completed_hours: nextCompleted, updatedAt },
+      'Failed to Log Hours'
+    );
+
+    const summary =
+      estimated > 0
+        ? `logged ${delta}h (Completed: ${nextCompleted}h / ${estimated}h, Remaining: ${remaining}h)`
+        : `logged ${delta}h (Total Completed: ${nextCompleted}h)`;
+    logActivity('update', target.title, summary, target.id);
+    onNotify?.('success', 'Hours Logged', `Added ${delta}h to "${target.title}".`);
+    return true;
+  }, [tasks, persistTaskUpdate, onNotify, logActivity]);
+
   return {
     tasks,
     deletedTasks,
@@ -832,6 +880,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     activityLogs,
     addTask,
     updateTask,
+    logTaskHours,
     deleteTask,
     deleteMultipleTasks,
     restoreTask,

@@ -167,6 +167,7 @@ export default function App() {
     activityLogs,
     addTask,
     updateTask,
+    logTaskHours,
     deleteTask,
     deleteMultipleTasks,
     restoreTask,
@@ -585,6 +586,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddComment={addComment}
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
+                  onLogHours={logTaskHours}
                   teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
@@ -656,6 +658,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddComment={addComment}
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
+                  onLogHours={logTaskHours}
                   teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}

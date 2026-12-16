@@ -17,6 +17,7 @@ import {
   FileText,
   MessageSquare,
   History,
+  Clock,
   Lock,
 } from 'lucide-react';
 import {
@@ -48,6 +49,7 @@ export default function TaskDetails({
   onAddComment,
   onDeleteComment,
   onUpdateComment,
+  onLogHours,
   activityLogs = [],
   currentUserName = 'Vishakha',
 }) {
@@ -66,6 +68,7 @@ export default function TaskDetails({
   const [activeTab, setActiveTab] = useState('details');
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const [logHoursInput, setLogHoursInput] = useState('');
   const datePickerRef = useRef(null);
 
   useEffect(() => {
@@ -619,6 +622,112 @@ export default function TaskDetails({
                   )}
                 </div>
               </div>
+
+              {/* Effort / Time Tracking (Azure DevOps style) */}
+              {(() => {
+                const estimated = Number(task.estimated_hours) || 0;
+                const completed = Number(task.completed_hours) || 0;
+                const remaining = Math.max(0, Math.round((estimated - completed) * 100) / 100);
+                const overBy =
+                  estimated > 0 && completed > estimated
+                    ? Math.round((completed - estimated) * 100) / 100
+                    : 0;
+                const pct =
+                  estimated > 0 ? Math.min(100, Math.round((completed / estimated) * 100)) : 0;
+
+                const handleLogWork = () => {
+                  const val = Number(logHoursInput);
+                  if (!Number.isFinite(val) || val <= 0 || !onLogHours) return;
+                  const ok = onLogHours(task.id, val);
+                  if (ok) setLogHoursInput('');
+                };
+
+                return (
+                  <div className="rounded-2xl border border-[#E7E5E0] bg-[#FAF8F4] p-4 space-y-3 dark:border-stone-800 dark:bg-stone-950/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 text-[#C86D3B]" />
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                          Time Tracking (Hours)
+                        </span>
+                      </div>
+                      {overBy > 0 && (
+                        <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                          Over by {overBy}h
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 dark:border-stone-800 dark:bg-stone-900">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
+                          Estimated
+                        </p>
+                        <p className="mt-0.5 text-base font-extrabold text-stone-900 dark:text-stone-100">
+                          {estimated}h
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 dark:border-stone-800 dark:bg-stone-900">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                          Completed
+                        </p>
+                        <p className="mt-0.5 text-base font-extrabold text-emerald-700 dark:text-emerald-300">
+                          {completed}h
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 dark:border-stone-800 dark:bg-stone-900">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#C86D3B] dark:text-amber-400">
+                          Remaining
+                        </p>
+                        <p className="mt-0.5 text-base font-extrabold text-[#C86D3B] dark:text-amber-300">
+                          {remaining}h
+                        </p>
+                      </div>
+                    </div>
+
+                    {estimated > 0 && (
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EFECE6] dark:bg-stone-800">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            overBy > 0 ? 'bg-rose-500' : 'bg-emerald-500'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    )}
+
+                    {!isTaskLocked && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                          type="number"
+                          min="0.25"
+                          step="0.25"
+                          value={logHoursInput}
+                          onChange={(e) => setLogHoursInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleLogWork();
+                            }
+                          }}
+                          placeholder="Add hours (e.g. 1 or 1.5)"
+                          aria-label="Hours worked to log"
+                          className="min-w-0 flex-1 rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 text-xs font-medium text-stone-900 outline-none focus:border-[#C86D3B] focus:ring-2 focus:ring-[#C86D3B]/15 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleLogWork}
+                          disabled={!logHoursInput || Number(logHoursInput) <= 0}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#C86D3B] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          Log Work
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
         </form>
