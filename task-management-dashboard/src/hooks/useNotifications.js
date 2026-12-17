@@ -75,6 +75,39 @@ export function useNotifications(userId = null) {
     fetchNotifications();
   }, [fetchNotifications]);
 
+  // Listen for realtime incoming notifications (e.g. @mentions from other members)
+  useEffect(() => {
+    if (!userId) return undefined;
+    const channel = supabase
+      .channel(`notifications-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          const row = payload?.new;
+          if (!row?.id || knownNotificationIds.current.has(row.id)) return;
+          const incoming = normalizeNotificationFromDb(row);
+          knownNotificationIds.current.add(incoming.id);
+          setNotifications((prev) => [incoming, ...(prev || [])]);
+          setToast({
+            type: incoming.type,
+            title: incoming.title,
+            message: incoming.message,
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId]);
+
   const showNotification = useCallback(
     (type, title, message, idOverride = null) => {
       if (idOverride && knownNotificationIds.current.has(idOverride)) return;
@@ -167,12 +200,39 @@ export function useNotifications(userId = null) {
     [userId, fetchNotifications]
   );
 
+  const sendNotificationToUser = useCallback(
+    async (targetUserId, type, title, message) => {
+      if (!targetUserId) return;
+      if (targetUserId === userId) {
+        showNotification(type, title, message);
+        return;
+      }
+
+      const newItem = {
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        user_id: targetUserId,
+        type: type || 'info',
+        title: title || 'Notification',
+        message: message || '',
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        read: false,
+      };
+
+      const { error } = await supabase.from('notifications').insert([newItem]);
+      if (error) {
+        console.warn('Supabase send notification skipped:', error.message);
+      }
+    },
+    [userId, showNotification]
+  );
+
   return {
     notifications,
     isLoaded,
     toast,
     dismissToast: () => setToast(null),
     showNotification,
+    sendNotificationToUser,
     clearNotifications,
     markAllRead,
     removeNotification,

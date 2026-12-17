@@ -132,8 +132,11 @@ export default function TaskForm({
       return;
     }
 
-    // Submit valid data
-    onSubmit(formData);
+    // Submit valid data (normalize numeric fields so empty string never breaks DB numeric columns)
+    onSubmit({
+      ...formData,
+      estimated_hours: Number(formData.estimated_hours) || 0,
+    });
     onClose();
   };
 

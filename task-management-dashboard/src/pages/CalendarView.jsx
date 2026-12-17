@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { formatTaskId, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
 import { supabase } from '../utils/supabaseClient';
 
@@ -642,17 +642,20 @@ export default function CalendarView({
                 className="w-full rounded-lg border border-[#E7E5E0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs text-stone-900 outline-none focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
               />
               <div className="flex items-center gap-2">
-                <select
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value)}
-                  className="flex-1 rounded-lg border border-[#E7E5E0] bg-[#FFFDF9] px-2 py-1.5 text-xs font-medium text-stone-700 outline-none dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-                >
-                  {EVENT_TYPES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative flex-1">
+                  <select
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value)}
+                    className="w-full appearance-none rounded-lg border border-[#E7E5E0] bg-[#FFFDF9] pl-2.5 pr-8 py-1.5 text-xs font-medium text-stone-700 outline-none cursor-pointer dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+                  >
+                    {EVENT_TYPES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
+                </div>
                 <button
                   type="submit"
                   className="rounded-lg bg-[#C86D3B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#B45D2E]"

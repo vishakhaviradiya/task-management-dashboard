@@ -37,6 +37,7 @@ export default function Dashboard({
   viewMode = 'board',
   onViewModeChange,
   onOpenCreateModal,
+  teamMembers = [],
   currentUserName = CURRENT_USER_NAME,
 }) {
   const navigate = useNavigate();
@@ -602,6 +603,10 @@ export default function Dashboard({
                         onDelete={onDeleteRequest}
                         onMoveStatus={handleMoveStatus}
                         onUpdatePriority={(newPriority) => onUpdateTask(task.id, { priority: newPriority })} 
+                        onUpdateAssignee={(newAssignee) =>
+                          onUpdateTask(task.id, { assignees: newAssignee ? [newAssignee] : [] })
+                        }
+                        teamMembers={teamMembers}
                         isSelected={selectedTaskIds.includes(task.id)}
                         onToggleSelect={handleToggleSelect}
                         hasAnySelection={selectedTaskIds.length > 0} 

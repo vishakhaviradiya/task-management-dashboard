@@ -20,6 +20,7 @@ const DB_TASK_COLUMNS = [
   'tags',
   'subtasks',
   'comments',
+  'attachments',
   'estimated_hours',
   'completed_hours',
 ];
@@ -30,6 +31,7 @@ const normalizeTaskFromDb = (row) => ({
   tags: Array.isArray(row?.tags) ? row.tags : [],
   subtasks: Array.isArray(row?.subtasks) ? row.subtasks : [],
   comments: Array.isArray(row?.comments) ? row.comments : [],
+  attachments: Array.isArray(row?.attachments) ? row.attachments : [],
   estimated_hours: Number(row?.estimated_hours) || 0,
   completed_hours: Number(row?.completed_hours) || 0,
   deletedAt: row?.deleted_at || row?.deletedAt || null,
@@ -40,7 +42,12 @@ const toDbPayload = (data) => {
   const payload = {};
   DB_TASK_COLUMNS.forEach((col) => {
     if (data[col] !== undefined) {
-      payload[col] = data[col];
+      if (col === 'estimated_hours' || col === 'completed_hours') {
+        const parsed = Number(data[col]);
+        payload[col] = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+      } else {
+        payload[col] = data[col];
+      }
     }
   });
   return payload;
@@ -700,15 +707,18 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     logActivity('update', target.title, `removed subtask "${subtask.title}"`, target.id);
   }, [tasks, updateTaskSubtasks, logActivity]);
 
-  const addSubtaskComment = useCallback((taskId, subtaskId, text, author = actorName) => {
-    if (!text || !text.trim()) return;
+  const addSubtaskComment = useCallback((taskId, subtaskId, text, author = actorName, attachments = []) => {
+    const trimmed = String(text || '').trim();
+    const safeAttachments = Array.isArray(attachments) ? attachments : [];
+    if (!trimmed && safeAttachments.length === 0) return;
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
     if (!target || !subtask) return;
     const newComment = {
       id: `subcomm-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       author,
-      text: text.trim(),
+      text: trimmed,
+      ...(safeAttachments.length > 0 ? { attachments: safeAttachments } : {}),
       createdAt: new Date().toISOString(),
     };
     updateTaskSubtasks(taskId, (subtasks) =>
@@ -719,10 +729,15 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     logActivity('comment', target.title, `commented on subtask "${subtask.title}"`, target.id);
   }, [tasks, actorName, updateTaskSubtasks, logActivity]);
 
+  const isCommentAuthor = (comment) =>
+    Boolean(actorName) &&
+    String(comment?.author || '').trim().toLowerCase() === String(actorName).trim().toLowerCase();
+
   const deleteSubtaskComment = useCallback((taskId, subtaskId, commentId) => {
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
-    if (!target || !subtask) return;
+    const comment = subtask?.comments?.find((item) => item.id === commentId);
+    if (!target || !subtask || !comment || !isCommentAuthor(comment)) return;
 
     updateTaskSubtasks(taskId, (subtasks) =>
       subtasks.map((st) =>
@@ -732,13 +747,14 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       )
     );
     logActivity('comment', target.title, `deleted comment from subtask "${subtask.title}"`, target.id);
-  }, [tasks, updateTaskSubtasks, logActivity]);
+  }, [tasks, actorName, updateTaskSubtasks, logActivity]);
 
   const updateSubtaskComment = useCallback((taskId, subtaskId, commentId, text) => {
     if (!text || !text.trim()) return;
     const target = (tasks || []).find((task) => task.id === taskId);
     const subtask = target?.subtasks?.find((item) => item.id === subtaskId);
-    if (!target || !subtask) return;
+    const comment = subtask?.comments?.find((item) => item.id === commentId);
+    if (!target || !subtask || !comment || !isCommentAuthor(comment)) return;
 
     updateTaskSubtasks(taskId, (subtasks) =>
       subtasks.map((st) => {
@@ -752,7 +768,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       })
     );
     logActivity('comment', target.title, `updated comment on subtask "${subtask.title}"`, target.id);
-  }, [tasks, updateTaskSubtasks, logActivity]);
+  }, [tasks, actorName, updateTaskSubtasks, logActivity]);
 
   // Helper for updating comments JSONB column cleanly
   const updateTaskComments = useCallback((taskId, transformComments) => {
@@ -770,14 +786,17 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
   }, [tasks, persistTaskUpdate]);
 
   // Comments handlers
-  const addComment = useCallback((taskId, text, author = actorName) => {
-    if (!text || !text.trim()) return;
+  const addComment = useCallback((taskId, text, author = actorName, attachments = []) => {
+    const trimmed = String(text || '').trim();
+    const safeAttachments = Array.isArray(attachments) ? attachments : [];
+    if (!trimmed && safeAttachments.length === 0) return;
     const target = (tasks || []).find((task) => task.id === taskId);
     if (!target) return;
     const newComment = {
       id: `comm-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
       author,
-      text: text.trim(),
+      text: trimmed,
+      ...(safeAttachments.length > 0 ? { attachments: safeAttachments } : {}),
       createdAt: new Date().toISOString(),
     };
     updateTaskComments(taskId, (comments) => [newComment, ...comments]);
@@ -787,17 +806,17 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
   const deleteComment = useCallback((taskId, commentId) => {
     const target = (tasks || []).find((task) => task.id === taskId);
     const comment = target?.comments?.find((item) => item.id === commentId);
-    if (!target || !comment) return;
+    if (!target || !comment || !isCommentAuthor(comment)) return;
     updateTaskComments(taskId, (comments) => comments.filter((c) => c.id !== commentId));
     logActivity('update', target.title, 'deleted a comment', target.id);
-  }, [tasks, updateTaskComments, logActivity]);
+  }, [tasks, actorName, updateTaskComments, logActivity]);
 
   const updateComment = useCallback((taskId, commentId, text) => {
     const updatedText = text.trim();
     if (!updatedText) return;
     const target = (tasks || []).find((task) => task.id === taskId);
     const comment = target?.comments?.find((item) => item.id === commentId);
-    if (!target || !comment || comment.text === updatedText) return;
+    if (!target || !comment || !isCommentAuthor(comment) || comment.text === updatedText) return;
 
     updateTaskComments(taskId, (comments) =>
       comments.map((c) =>
@@ -807,7 +826,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       )
     );
     logActivity('update', target.title, 'edited a comment', target.id);
-  }, [tasks, updateTaskComments, logActivity]);
+  }, [tasks, actorName, updateTaskComments, logActivity]);
 
   const unassignTasksFromMember = useCallback((memberName) => {
     const affectedTasks = (tasks || []).filter(
@@ -878,6 +897,67 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     return true;
   }, [tasks, persistTaskUpdate, onNotify, logActivity]);
 
+  // Task & Subtask Attachments handlers
+  const addTaskAttachment = useCallback((taskId, attachment) => {
+    const target = (tasks || []).find((task) => task.id === taskId);
+    if (!target || !attachment) return;
+    const nextAttachments = [attachment, ...(target.attachments || [])];
+    const updatedAt = new Date().toISOString();
+    setTasks((prevTasks) =>
+      (prevTasks || []).map((task) =>
+        task.id === taskId ? { ...task, attachments: nextAttachments, updatedAt } : task
+      )
+    );
+    persistTaskUpdate(taskId, { attachments: nextAttachments, updatedAt }, 'Failed to Save Attachment');
+    logActivity('update', target.title, `attached "${attachment.name}"`, target.id);
+  }, [tasks, persistTaskUpdate, logActivity]);
+
+  const deleteTaskAttachmentItem = useCallback((taskId, attachmentId) => {
+    const target = (tasks || []).find((task) => task.id === taskId);
+    const removed = target?.attachments?.find((a) => a.id === attachmentId);
+    if (!target || !removed) return;
+    const nextAttachments = (target.attachments || []).filter((a) => a.id !== attachmentId);
+    const updatedAt = new Date().toISOString();
+    setTasks((prevTasks) =>
+      (prevTasks || []).map((task) =>
+        task.id === taskId ? { ...task, attachments: nextAttachments, updatedAt } : task
+      )
+    );
+    persistTaskUpdate(taskId, { attachments: nextAttachments, updatedAt }, 'Failed to Remove Attachment');
+    logActivity('update', target.title, `removed attachment "${removed.name}"`, target.id);
+  }, [tasks, persistTaskUpdate, logActivity]);
+
+  const addSubtaskAttachment = useCallback((taskId, subtaskId, attachment) => {
+    const target = (tasks || []).find((task) => task.id === taskId);
+    const subtask = target?.subtasks?.find((st) => st.id === subtaskId);
+    if (!target || !subtask || !attachment) return;
+
+    updateTaskSubtasks(taskId, (subtasks) =>
+      subtasks.map((st) =>
+        st.id === subtaskId
+          ? { ...st, attachments: [attachment, ...(st.attachments || [])] }
+          : st
+      )
+    );
+    logActivity('update', target.title, `attached "${attachment.name}" to subtask "${subtask.title}"`, target.id);
+  }, [tasks, updateTaskSubtasks, logActivity]);
+
+  const deleteSubtaskAttachmentItem = useCallback((taskId, subtaskId, attachmentId) => {
+    const target = (tasks || []).find((task) => task.id === taskId);
+    const subtask = target?.subtasks?.find((st) => st.id === subtaskId);
+    const removed = subtask?.attachments?.find((a) => a.id === attachmentId);
+    if (!target || !subtask || !removed) return;
+
+    updateTaskSubtasks(taskId, (subtasks) =>
+      subtasks.map((st) =>
+        st.id === subtaskId
+          ? { ...st, attachments: (st.attachments || []).filter((a) => a.id !== attachmentId) }
+          : st
+      )
+    );
+    logActivity('update', target.title, `removed attachment "${removed.name}" from subtask "${subtask.title}"`, target.id);
+  }, [tasks, updateTaskSubtasks, logActivity]);
+
   return {
     tasks,
     deletedTasks,
@@ -903,6 +983,10 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     addComment,
     deleteComment,
     updateComment,
+    addTaskAttachment,
+    deleteTaskAttachmentItem,
+    addSubtaskAttachment,
+    deleteSubtaskAttachmentItem,
     unassignTasksFromMember,
     recordActivity: logActivity,
   };

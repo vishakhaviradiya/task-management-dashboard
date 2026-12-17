@@ -18,6 +18,8 @@ export default function TaskCard({
   onDelete,
   onMoveStatus,
   onUpdatePriority,
+  onUpdateAssignee,
+  teamMembers = [],
   isSelected = false,
   onToggleSelect,
   hasAnySelection = false, // 👈 Yeh naya prop add hota hai
@@ -37,6 +39,12 @@ export default function TaskCard({
     dotColor: 'bg-[#EFECE6]0',
   };
   const assignees = Array.isArray(task.assignees) ? task.assignees : [];
+  const primaryAssigneeName = assignees[0] || '';
+  const primaryAssigneeMember = primaryAssigneeName
+    ? teamMembers.find(
+        (m) => m.name?.trim().toLowerCase() === primaryAssigneeName.trim().toLowerCase()
+      )
+    : null;
 
   const handleCardClick = () => {
     navigate(`/task/${task.id}`);
@@ -262,9 +270,44 @@ export default function TaskCard({
       {/* Assigned team members + (Due Date for done task) + Subtask indicator */}
       <div className={`${isLocked ? 'mt-3' : 'mt-2'} flex items-center justify-between gap-2`}>
         <div className="flex min-w-0 items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <Users className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
-            {assignees.length > 0 ? (
+          <div className="flex items-center gap-1.5 min-w-0">
+            {primaryAssigneeMember?.avatarUrl ? (
+              <img
+                src={primaryAssigneeMember.avatarUrl}
+                alt={primaryAssigneeMember.name}
+                className="h-4 w-4 shrink-0 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700"
+              />
+            ) : (
+              <Users className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+            )}
+            {!isLocked && onUpdateAssignee && teamMembers.length > 0 ? (
+              <div className="relative inline-flex items-center max-w-[125px]">
+                <select
+                  value={assignees[0] || ''}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => {
+                    e.stopPropagation();
+                    onUpdateAssignee(e.target.value);
+                  }}
+                  aria-label="Task assignee"
+                  className="appearance-none w-full truncate rounded-full bg-[#EFECE6] pl-2 pr-5 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#C86D3B]/40 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
+                >
+                  <option value="">Unassigned</option>
+                  {assignees[0] &&
+                    !teamMembers.some((m) => m.name === assignees[0]) && (
+                      <option value={assignees[0]}>
+                        {getAssigneeLabel(assignees[0], currentUserName)}
+                      </option>
+                    )}
+                  {teamMembers.map((member) => (
+                    <option key={member.id} value={member.name}>
+                      {getAssigneeLabel(member.name, currentUserName)}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3 h-3 text-stone-500 dark:text-stone-400 pointer-events-none absolute right-1.5" />
+              </div>
+            ) : assignees.length > 0 ? (
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {assignees.slice(0, 1).map((assignee) => (
                   <span

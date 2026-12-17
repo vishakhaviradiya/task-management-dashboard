@@ -71,6 +71,7 @@ export default function Analytics({ tasks = [] }) {
     let dueNextSevenDays = 0;
     let totalEstimatedHours = 0;
     let totalCompletedHours = 0;
+    let totalRemainingHours = 0;
     const workloadMap = new Map();
 
     const roundHours = (val) => Math.round(val * 100) / 100;
@@ -85,6 +86,7 @@ export default function Analytics({ tasks = [] }) {
       const rem = Math.max(0, roundHours(est - comp));
       totalEstimatedHours += est;
       totalCompletedHours += comp;
+      totalRemainingHours += rem;
 
       const assignees =
         Array.isArray(task.assignees) && task.assignees.length > 0
@@ -120,7 +122,7 @@ export default function Analytics({ tasks = [] }) {
 
     totalEstimatedHours = roundHours(totalEstimatedHours);
     totalCompletedHours = roundHours(totalCompletedHours);
-    const totalRemainingHours = Math.max(0, roundHours(totalEstimatedHours - totalCompletedHours));
+    totalRemainingHours = roundHours(totalRemainingHours);
     const totalOverHours =
       totalEstimatedHours > 0 && totalCompletedHours > totalEstimatedHours
         ? roundHours(totalCompletedHours - totalEstimatedHours)

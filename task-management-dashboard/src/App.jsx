@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
@@ -6,23 +6,24 @@ import TaskForm from './components/TaskForm';
 import ConfirmModal from './components/ConfirmModal';
 import Toast from './components/Toast';
 import Dashboard from './pages/Dashboard';
-import TaskDetails from './pages/TaskDetails';
-import SubtaskDetails from './pages/SubtaskDetails';
-import AddSubtask from './pages/AddSubtask';
-import CalendarView from './pages/CalendarView';
-import Analytics from './pages/Analytics';
-import RecycleBin from './pages/RecycleBin';
 import NotFound from './pages/NotFound';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
 import Projects from './pages/Projects';
-import ProjectMembers from './pages/ProjectMembers';
 import useTasks from './hooks/useTasks';
 import useProjects from './hooks/useProjects';
 import useNotifications from './hooks/useNotifications';
 import { getCurrentSession, subscribeToAuthChanges, signIn, signOut, updateUserPreference } from './utils/auth';
 import { CURRENT_USER_NAME } from './utils/taskHelpers';
+
+const TaskDetails = lazy(() => import('./pages/TaskDetails'));
+const SubtaskDetails = lazy(() => import('./pages/SubtaskDetails'));
+const AddSubtask = lazy(() => import('./pages/AddSubtask'));
+const CalendarView = lazy(() => import('./pages/CalendarView'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const RecycleBin = lazy(() => import('./pages/RecycleBin'));
+const ProjectMembers = lazy(() => import('./pages/ProjectMembers'));
 
 const getTaskReminder = (dueDate) => {
   if (!dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return null;
@@ -153,40 +154,11 @@ export default function App() {
     toast,
     dismissToast,
     showNotification,
+    sendNotificationToUser,
     clearNotifications: handleClearNotifications,
     markAllRead: handleMarkAllRead,
     removeNotification: handleRemoveNotification,
   } = useNotifications(authSession?.user?.id);
-
-  const handleUpdateProfileAvatar = useCallback(async (avatarUrl) => {
-    const targetUserId = authSession?.user?.id;
-    if (!targetUserId) return { ok: false };
-
-    const previousAvatar = authSession?.user?.avatarUrl || null;
-    setAuthSession((prev) =>
-      prev?.user ? { ...prev, user: { ...prev.user, avatarUrl: avatarUrl || null } } : prev
-    );
-
-    const result = await updateUserPreference(targetUserId, { avatar_url: avatarUrl || null });
-    if (result?.error) {
-      setAuthSession((prev) =>
-        prev?.user ? { ...prev, user: { ...prev.user, avatarUrl: previousAvatar } } : prev
-      );
-      showNotification(
-        'error',
-        'Profile Photo Error',
-        result.error.message || 'Could not save profile photo to Supabase.'
-      );
-      return { ok: false, error: result.error.message };
-    }
-
-    showNotification(
-      'success',
-      avatarUrl ? 'Profile Photo Updated' : 'Profile Photo Removed',
-      avatarUrl ? 'Your profile picture has been saved.' : 'Your profile picture has been removed.'
-    );
-    return { ok: true };
-  }, [authSession?.user?.id, authSession?.user?.avatarUrl, showNotification]);
 
   // Tasks Management custom hook (synced with Supabase public.tasks)
   const {
@@ -214,6 +186,10 @@ export default function App() {
     addComment,
     deleteComment,
     updateComment,
+    addTaskAttachment,
+    deleteTaskAttachmentItem,
+    addSubtaskAttachment,
+    deleteSubtaskAttachmentItem,
     unassignTasksFromMember: _unassignTasksFromMember,
     recordActivity,
   } = useTasks(showNotification, activeUserName, authSession?.user?.id);
@@ -245,11 +221,43 @@ export default function App() {
     deleteProject,
     addMemberToProject,
     removeMemberFromProject,
+    updateRegisteredUserAvatar,
   } = useProjects({
     userId: authSession?.user?.id,
     onNotify: showNotification,
     recordActivity,
   });
+
+  const handleUpdateProfileAvatar = useCallback(async (avatarUrl) => {
+    const targetUserId = authSession?.user?.id;
+    if (!targetUserId) return { ok: false };
+
+    const previousAvatar = authSession?.user?.avatarUrl || null;
+    setAuthSession((prev) =>
+      prev?.user ? { ...prev, user: { ...prev.user, avatarUrl: avatarUrl || null } } : prev
+    );
+
+    const result = await updateUserPreference(targetUserId, { avatar_url: avatarUrl || null });
+    if (result?.error) {
+      setAuthSession((prev) =>
+        prev?.user ? { ...prev, user: { ...prev.user, avatarUrl: previousAvatar } } : prev
+      );
+      showNotification(
+        'error',
+        'Profile Photo Error',
+        result.error.message || 'Could not save profile photo to Supabase.'
+      );
+      return { ok: false, error: result.error.message };
+    }
+
+    updateRegisteredUserAvatar(targetUserId, avatarUrl || null);
+    showNotification(
+      'success',
+      avatarUrl ? 'Profile Photo Updated' : 'Profile Photo Removed',
+      avatarUrl ? 'Your profile picture has been saved.' : 'Your profile picture has been removed.'
+    );
+    return { ok: true };
+  }, [authSession?.user?.id, authSession?.user?.avatarUrl, showNotification, updateRegisteredUserAvatar]);
 
   const isAdmin = String(authSession?.user?.role || '').toLowerCase() === 'admin';
   const currentUserId = authSession?.user?.id || null;
@@ -292,6 +300,16 @@ export default function App() {
       ) || null
     : null;
   const routeTaskProjectId = routeTask?.project_id || null;
+  const sidebarProjectId = activeProjectId || routeTaskProjectId;
+  const sidebarProject = sidebarProjectId
+    ? accessibleProjects.find((p) => p.id === sidebarProjectId) || null
+    : null;
+  const sidebarDeletedTasks = sidebarProjectId
+    ? deletedTasks.filter((t) => t.project_id === sidebarProjectId)
+    : deletedTasks;
+  const sidebarMemberCount = sidebarProjectId
+    ? projectMembers.filter((pm) => pm.projectId === sidebarProjectId).length
+    : registeredUsers.length;
   const routeTaskTeamMembers = routeTaskProjectId
     ? registeredUsers.filter((u) =>
         projectMembers.some(
@@ -462,15 +480,15 @@ const [priorityFilter, setPriorityFilter] = useState('all');
         selectedCategory={selectedCategory}
         onSelectCategory={(cat) => {
           setSelectedCategory(cat);
-          navigate(activeProjectId ? `/project/${activeProjectId}` : '/projects');
+          navigate(sidebarProjectId ? `/project/${sidebarProjectId}` : '/projects');
         }}
         statusFilter={statusFilter}      
         onStatusChange={setStatusFilter}
         priorityFilter={priorityFilter}       
         onPriorityChange={setPriorityFilter}
-        deletedTaskCount={visibleDeletedTasks.length}
-        teamMemberCount={activeProjectId ? activeProjectMemberUserIds.length : registeredUsers.length}
-        activeProject={activeProject}
+        deletedTaskCount={sidebarDeletedTasks.length}
+        teamMemberCount={sidebarMemberCount}
+        activeProject={sidebarProject}
       />
 
       {/* Main Content Area */}
@@ -499,6 +517,13 @@ const [priorityFilter, setPriorityFilter] = useState('all');
               Loading workspace from Supabase…
             </div>
           ) : (
+          <Suspense
+            fallback={
+              <div className="flex min-h-[40vh] items-center justify-center text-sm font-semibold text-stone-500 dark:text-stone-400">
+                Loading page…
+              </div>
+            }
+          >
           <Routes>
                 <Route path="/" element={<Navigate to="/projects" replace />} />
                 <Route path="/login" element={<Navigate to="/projects" replace />} />
@@ -523,6 +548,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                       <Dashboard
                         tasks={visibleTasks}
                         onUpdateTask={updateTask}
+                        teamMembers={activeProjectTeamMembers}
                         onEditTask={handleOpenEditModal}
                         onDeleteRequest={handleDeleteRequest}
                         onDeleteMultipleTasks={deleteMultipleTasks}
@@ -627,7 +653,10 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddComment={addComment}
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
+                  onAddAttachment={addTaskAttachment}
+                  onDeleteAttachment={deleteTaskAttachmentItem}
                   onLogHours={logTaskHours}
+                  onNotifyUser={sendNotificationToUser}
                   teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
@@ -657,6 +686,9 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddSubtaskComment={addSubtaskComment}
                   onUpdateSubtaskComment={updateSubtaskComment}
                   onDeleteSubtaskComment={deleteSubtaskComment}
+                  onAddSubtaskAttachment={addSubtaskAttachment}
+                  onDeleteSubtaskAttachment={deleteSubtaskAttachmentItem}
+                  onNotifyUser={sendNotificationToUser}
                   teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
@@ -699,7 +731,10 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   onAddComment={addComment}
                   onDeleteComment={deleteComment}
                   onUpdateComment={updateComment}
+                  onAddAttachment={addTaskAttachment}
+                  onDeleteAttachment={deleteTaskAttachmentItem}
                   onLogHours={logTaskHours}
+                  onNotifyUser={sendNotificationToUser}
                   teamMembers={routeTaskTeamMembers}
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
@@ -710,6 +745,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
             <Route path="/team" element={<Navigate to="/projects" replace />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
           )}
         </main>
       </div>

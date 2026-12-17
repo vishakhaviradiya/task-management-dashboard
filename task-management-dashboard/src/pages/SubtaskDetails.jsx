@@ -9,6 +9,7 @@ import {
   Save,
   FileText,
   MessageSquare,
+  Paperclip,
 } from 'lucide-react';
 import {
   TASK_STATUSES,
@@ -19,6 +20,7 @@ import {
   findTaskById,
 } from '../utils/taskHelpers';
 import CommentsSection from '../components/CommentsSection';
+import AttachmentsSection from '../components/AttachmentsSection';
 import ConfirmModal from '../components/ConfirmModal';
 
 /**
@@ -32,6 +34,9 @@ export default function SubtaskDetails({
   onAddSubtaskComment,
   onUpdateSubtaskComment,
   onDeleteSubtaskComment,
+  onAddSubtaskAttachment,
+  onDeleteSubtaskAttachment,
+  onNotifyUser,
   teamMembers = [],
   currentUserName = 'Vishakha',
 }) {
@@ -309,6 +314,30 @@ export default function SubtaskDetails({
                 {subtask.comments ? subtask.comments.length : 0}
               </span>
             </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'attachments'}
+              onClick={() => setActiveTab('attachments')}
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'attachments'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
+              }`}
+            >
+              <Paperclip className="w-3.5 h-3.5" />
+              <span>Attachments</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === 'attachments'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#FFFDF9] dark:bg-stone-700 text-stone-600 dark:text-stone-300'
+                }`}
+              >
+                {subtask.attachments ? subtask.attachments.length : 0}
+              </span>
+            </button>
           </div>
 
           {activeTab === 'details' && (
@@ -366,9 +395,27 @@ export default function SubtaskDetails({
         {activeTab === 'comments' && (
           <CommentsSection
             comments={subtask.comments || []}
-            onAddComment={(text) =>
-              onAddSubtaskComment && onAddSubtaskComment(task.id, subtask.id, text, currentUserName)
+            teamMembers={teamMembers}
+            currentUserName={currentUserName}
+            taskId={task.id}
+            subtaskId={subtask.id}
+            onAddComment={(text, attachments) =>
+              onAddSubtaskComment &&
+              onAddSubtaskComment(task.id, subtask.id, text, currentUserName, attachments)
             }
+            onMentionUsers={(mentionedMembers) => {
+              if (!onNotifyUser) return;
+              mentionedMembers.forEach((member) => {
+                if (member?.id) {
+                  onNotifyUser(
+                    member.id,
+                    'info',
+                    'Mentioned in Subtask Comment',
+                    `${currentUserName} mentioned you on "${task.title} / ${subtask.title}"`
+                  );
+                }
+              });
+            }}
             onUpdateComment={(commentId, text) =>
               onUpdateSubtaskComment &&
               onUpdateSubtaskComment(task.id, subtask.id, commentId, text)
@@ -379,6 +426,23 @@ export default function SubtaskDetails({
             title="Subtask Comments"
             placeholder="Add a comment or note about this subtask..."
             emptyMessage="No comments yet on this subtask."
+          />
+        )}
+
+        {/* Attachments Section */}
+        {activeTab === 'attachments' && (
+          <AttachmentsSection
+            attachments={subtask.attachments || []}
+            taskId={task.id}
+            subtaskId={subtask.id}
+            currentUserName={currentUserName}
+            isLocked={task.status === 'done'}
+            onAddAttachment={(att) =>
+              onAddSubtaskAttachment && onAddSubtaskAttachment(task.id, subtask.id, att)
+            }
+            onDeleteAttachment={(attId) =>
+              onDeleteSubtaskAttachment && onDeleteSubtaskAttachment(task.id, subtask.id, attId)
+            }
           />
         )}
       </div>

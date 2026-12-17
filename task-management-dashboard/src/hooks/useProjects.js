@@ -339,6 +339,13 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
     [projectMembers, projects, userId, onNotify, recordActivity, fetchProjectMembers]
   );
 
+  const updateRegisteredUserAvatar = useCallback((targetUserId, avatarUrl) => {
+    if (!targetUserId) return;
+    setRegisteredUsers((prev) =>
+      prev.map((u) => (u.id === targetUserId ? { ...u, avatarUrl: avatarUrl || null } : u))
+    );
+  }, []);
+
   return {
     projects,
     projectMembers,
@@ -348,6 +355,7 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
     deleteProject,
     addMemberToProject,
     removeMemberFromProject,
+    updateRegisteredUserAvatar,
   };
 }
 

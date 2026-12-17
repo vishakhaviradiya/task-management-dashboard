@@ -24,6 +24,7 @@ import {
   UserPlus,
   RotateCcw,
   Pencil,
+  Paperclip,
 } from 'lucide-react';
 import {
   formatDate,
@@ -35,6 +36,7 @@ import {
 } from '../utils/taskHelpers';
 import ConfirmModal from '../components/ConfirmModal';
 import CommentsSection from '../components/CommentsSection';
+import AttachmentsSection from '../components/AttachmentsSection';
 
 /**
  * Categorize an activity timestamp into Azure-style date buckets.
@@ -139,7 +141,11 @@ export default function TaskDetails({
   onAddComment,
   onDeleteComment,
   onUpdateComment,
+  onAddAttachment,
+  onDeleteAttachment,
   onLogHours,
+  onNotifyUser,
+  teamMembers = [],
   activityLogs = [],
   currentUserName = 'Vishakha',
 }) {
@@ -148,6 +154,7 @@ export default function TaskDetails({
 
   // Find task flexibly by full id ('task-1') or short index ('1')
   const task = findTaskById(tasks, id);
+  const backToProjectPath = task?.project_id ? `/project/${task.project_id}` : '/projects';
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -202,12 +209,12 @@ export default function TaskDetails({
         setIsDeleteModalOpen(false);
         return;
       }
-      navigate('/');
+      navigate(backToProjectPath);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isDatePickerOpen, isDeleteModalOpen, navigate]);
+  }, [isDatePickerOpen, isDeleteModalOpen, navigate, backToProjectPath]);
 
   // If task not found
   if (!task) {
@@ -267,7 +274,7 @@ export default function TaskDetails({
 
   const handleDeleteConfirm = () => {
     onDeleteTask(task.id);
-    navigate('/');
+    navigate(backToProjectPath);
   };
 
   return (
@@ -275,7 +282,7 @@ export default function TaskDetails({
       {/* Navigation Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          to="/"
+          to={backToProjectPath}
           className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFFDF9] dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-xs sm:text-sm font-semibold text-stone-600 dark:text-stone-300 shadow-xs hover:bg-[#EFECE6] hover:text-[#C86D3B] hover:border-indigo-200 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400 dark:hover:border-indigo-800 transition-all duration-200"
         >
           <ArrowLeft className="w-4 h-4 transition-transform duration-200 group-hover:-translate-x-1" />
@@ -371,23 +378,72 @@ export default function TaskDetails({
             </div>
           </div>
 
-          {/* Quick status selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Status:</span>
-            <div className="relative inline-flex items-center">
-              <select
-                value={task.status}
-                onChange={(e) => onUpdateTask(task.id, { status: e.target.value })}
-                aria-label="Task status"
-                className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-              >
-                {TASK_STATUSES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
+          {/* Quick assignee & status selectors */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Assignee:</span>
+              {(() => {
+                const currentAssigneeName = (Array.isArray(task.assignees) && task.assignees[0]) || '';
+                const currentAssigneeMember = currentAssigneeName
+                  ? teamMembers.find(
+                      (m) => m.name?.trim().toLowerCase() === currentAssigneeName.trim().toLowerCase()
+                    )
+                  : null;
+                return currentAssigneeMember?.avatarUrl ? (
+                  <img
+                    src={currentAssigneeMember.avatarUrl}
+                    alt={currentAssigneeMember.name}
+                    className="h-6 w-6 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700"
+                  />
+                ) : null;
+              })()}
+              <div className="relative inline-flex items-center">
+                <select
+                  value={(Array.isArray(task.assignees) && task.assignees[0]) || ''}
+                  disabled={isTaskLocked}
+                  onChange={(e) =>
+                    onUpdateTask(task.id, {
+                      assignees: e.target.value ? [e.target.value] : [],
+                    })
+                  }
+                  aria-label="Task assignee"
+                  className={`appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 ${
+                    isTaskLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                  }`}
+                >
+                  <option value="">Unassigned</option>
+                  {Array.isArray(task.assignees) &&
+                    task.assignees[0] &&
+                    !teamMembers.some((m) => m.name === task.assignees[0]) && (
+                      <option value={task.assignees[0]}>{task.assignees[0]}</option>
+                    )}
+                  {teamMembers.map((member) => (
+                    <option key={member.id} value={member.name}>
+                      {member.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3 pointer-events-none" />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Status:</span>
+              <div className="relative inline-flex items-center">
+                <select
+                  value={task.status}
+                  onChange={(e) => onUpdateTask(task.id, { status: e.target.value })}
+                  aria-label="Task status"
+                  className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
+                >
+                  {TASK_STATUSES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
+              </div>
             </div>
           </div>
         </div>
@@ -495,6 +551,30 @@ export default function TaskDetails({
                 }`}
               >
                 {task.comments ? task.comments.length : 0}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'attachments'}
+              onClick={() => setActiveTab('attachments')}
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                activeTab === 'attachments'
+                  ? 'bg-[#C86D3B] text-white shadow-xs'
+                  : 'bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 hover:bg-slate-200/70 dark:hover:bg-stone-700'
+              }`}
+            >
+              <Paperclip className="w-3.5 h-3.5" />
+              <span>Attachments</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === 'attachments'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-[#FFFDF9] dark:bg-stone-700 text-stone-600 dark:text-stone-300'
+                }`}
+              >
+                {task.attachments ? task.attachments.length : 0}
               </span>
             </button>
           </div>
@@ -922,16 +1002,68 @@ export default function TaskDetails({
                               )}
                             </div>
 
-                            {/* Compact Assignee Badge & Status Stepper */}
+                            {/* Compact Assignee Dropdown & Status Stepper */}
                             <div className="flex items-center justify-between gap-1.5 pt-1">
-                              <span
-                                className="inline-flex items-center justify-center max-w-[100px] h-6 px-2 text-[10px] font-semibold rounded-full bg-[#EFECE6] text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300 border border-[#E7E5E0] dark:border-amber-800 whitespace-nowrap truncate"
-                                title={subtask.assignee || 'Unassigned'}
-                              >
-                                <span className="truncate">
-                                  👤 {subtask.assignee ? subtask.assignee : 'Unassigned'}
-                                </span>
-                              </span>
+                              {(() => {
+                                const subtaskMember = subtask.assignee
+                                  ? teamMembers.find(
+                                      (m) =>
+                                        m.name?.trim().toLowerCase() ===
+                                        String(subtask.assignee).trim().toLowerCase()
+                                    )
+                                  : null;
+
+                                return onUpdateSubtask && !isTaskLocked && teamMembers.length > 0 ? (
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    {subtaskMember?.avatarUrl && (
+                                      <img
+                                        src={subtaskMember.avatarUrl}
+                                        alt={subtaskMember.name}
+                                        className="h-5 w-5 shrink-0 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700"
+                                      />
+                                    )}
+                                    <select
+                                      value={subtask.assignee || ''}
+                                      onClick={(e) => e.stopPropagation()}
+                                      onChange={(e) => {
+                                        e.stopPropagation();
+                                        onUpdateSubtask(task.id, subtask.id, { assignee: e.target.value });
+                                      }}
+                                      aria-label="Subtask assignee"
+                                      className="max-w-[110px] h-6 px-2 text-[10px] font-semibold rounded-full bg-[#EFECE6] text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300 border border-[#E7E5E0] dark:border-amber-800 truncate cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#C86D3B]/40"
+                                    >
+                                      <option value="">Unassigned</option>
+                                      {subtask.assignee &&
+                                        !teamMembers.some((m) => m.name === subtask.assignee) && (
+                                          <option value={subtask.assignee}>{subtask.assignee}</option>
+                                        )}
+                                      {teamMembers.map((member) => (
+                                        <option key={member.id} value={member.name}>
+                                          {member.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                ) : (
+                                  <span
+                                    className="inline-flex items-center gap-1.5 max-w-[115px] h-6 px-2 text-[10px] font-semibold rounded-full bg-[#EFECE6] text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300 border border-[#E7E5E0] dark:border-amber-800 whitespace-nowrap truncate"
+                                    title={subtask.assignee || 'Unassigned'}
+                                  >
+                                    {subtaskMember?.avatarUrl ? (
+                                      <img
+                                        src={subtaskMember.avatarUrl}
+                                        alt={subtaskMember.name}
+                                        className="h-4 w-4 shrink-0 rounded-full object-cover"
+                                      />
+                                    ) : (
+                                      <span>👤</span>
+                                    )}
+                                    <span className="truncate">
+                                      {subtask.assignee ? subtask.assignee : 'Unassigned'}
+                                    </span>
+                                  </span>
+                                );
+                              })()}
 
                               {onUpdateSubtask && !isTaskLocked && (
                                 <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -990,7 +1122,25 @@ export default function TaskDetails({
         {activeTab === 'comments' && (
           <CommentsSection
             comments={task.comments || []}
-            onAddComment={(text) => onAddComment && onAddComment(task.id, text, currentUserName)}
+            teamMembers={teamMembers}
+            currentUserName={currentUserName}
+            taskId={task.id}
+            onAddComment={(text, attachments) =>
+              onAddComment && onAddComment(task.id, text, currentUserName, attachments)
+            }
+            onMentionUsers={(mentionedMembers) => {
+              if (!onNotifyUser) return;
+              mentionedMembers.forEach((member) => {
+                if (member?.id) {
+                  onNotifyUser(
+                    member.id,
+                    'info',
+                    'Mentioned in Comment',
+                    `${currentUserName} mentioned you on "${task.title}"`
+                  );
+                }
+              });
+            }}
             onUpdateComment={(commentId, text) =>
               onUpdateComment && onUpdateComment(task.id, commentId, text)
             }
@@ -998,6 +1148,18 @@ export default function TaskDetails({
             title="Activity & Comments"
             placeholder="Write a comment or note about this task..."
             emptyMessage="No comments yet. Start a discussion or leave a note above!"
+          />
+        )}
+
+        {/* Attachments Tab */}
+        {activeTab === 'attachments' && (
+          <AttachmentsSection
+            attachments={task.attachments || []}
+            taskId={task.id}
+            currentUserName={currentUserName}
+            isLocked={isTaskLocked}
+            onAddAttachment={(att) => onAddAttachment && onAddAttachment(task.id, att)}
+            onDeleteAttachment={(attId) => onDeleteAttachment && onDeleteAttachment(task.id, attId)}
           />
         )}
       </div>
@@ -1094,6 +1256,11 @@ export default function TaskDetails({
                             <div className="space-y-2 pl-1">
                               {groupEntries.map((entry) => {
                                 const actor = entry.user || 'User';
+                                const actorMember = teamMembers.find(
+                                  (m) =>
+                                    m.name?.trim().toLowerCase() ===
+                                    String(actor).trim().toLowerCase()
+                                );
                                 const { Icon: ActionIcon, badgeClass } = getHistoryActionMeta(entry);
                                 const timeObj = entry.time ? new Date(entry.time) : null;
                                 const isValidTime = timeObj && !Number.isNaN(timeObj.getTime());
@@ -1126,6 +1293,13 @@ export default function TaskDetails({
                                       </div>
                                       <div className="min-w-0 flex-1">
                                         <p className="text-xs leading-relaxed text-stone-700 dark:text-stone-200">
+                                          {actorMember?.avatarUrl && (
+                                            <img
+                                              src={actorMember.avatarUrl}
+                                              alt={actor}
+                                              className="mr-1.5 inline-block h-4 w-4 rounded-full object-cover align-text-bottom border border-[#E7E5E0] dark:border-stone-700"
+                                            />
+                                          )}
                                           <span className="font-bold text-stone-900 dark:text-stone-100">
                                             {actor}
                                           </span>{' '}
