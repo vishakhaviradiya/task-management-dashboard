@@ -6,6 +6,7 @@ import StatCard from '../components/StatCard';
 import FilterBar from '../components/FilterBar';
 import Pagination from '../components/Pagination';
 import ConfirmModal from '../components/ConfirmModal';
+import CustomSelect from '../components/CustomSelect';
 import { TASK_STATUSES, CURRENT_USER_NAME, formatDate, formatTaskId, getAssigneeLabel, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
 
 /**
@@ -738,20 +739,17 @@ export default function Dashboard({
                         </td>
 
                         <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <div className="relative inline-flex items-center">
-                            <select
-                              value={task.status}
-                              onChange={(e) => handleMoveStatus(task.id, e.target.value)}
-                              className="appearance-none text-xs font-semibold pl-2.5 pr-8 py-1 rounded-lg border border-[#E7E5E0] dark:border-stone-700 bg-[#FFFDF9] dark:bg-stone-800 text-stone-700 dark:text-stone-200 focus:outline-none cursor-pointer"
-                            >
-                              {TASK_STATUSES.map((s) => (
-                                <option key={s.id} value={s.id}>
-                                  {s.label}
-                                </option>
-                              ))}
-                            </select>
-                            <ChevronDown className="w-3 h-3 text-stone-400 absolute right-3 pointer-events-none" />
-                          </div>
+                          <CustomSelect
+                            value={task.status}
+                            onChange={(val) => handleMoveStatus(task.id, val)}
+                            options={TASK_STATUSES.map((s) => ({ value: s.id, label: s.label }))}
+                            ariaLabel="Task status"
+                            stopPropagation
+                            className="inline-flex min-w-[115px]"
+                            buttonClassName="text-xs font-semibold pl-2.5 pr-8 py-1 rounded-lg border border-[#E7E5E0] dark:border-stone-700 bg-[#FFFDF9] dark:bg-stone-800 text-stone-700 dark:text-stone-200"
+                            menuClassName="left-0 w-36"
+                            chevronClassName="right-2.5 h-3 w-3 text-stone-400"
+                          />
                         </td>
 
                         <td className="py-3.5 px-3 whitespace-nowrap text-xs text-stone-600 dark:text-stone-400 font-medium">

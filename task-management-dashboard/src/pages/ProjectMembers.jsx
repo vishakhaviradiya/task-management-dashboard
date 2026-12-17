@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Plus, Trash2, Users } from 'lucide-react';
+import { Plus, Trash2, Users } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
+import CustomSelect from '../components/CustomSelect';
 
 export default function ProjectMembers({
   project = null,
@@ -87,41 +88,35 @@ export default function ProjectMembers({
             onSubmit={handleAdd}
             className="mb-5 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
           >
-            <div className="relative min-w-0">
-              <select
-                value={selectedUserId}
-                onChange={(e) => {
-                  setSelectedUserId(e.target.value);
-                  if (formError) setFormError('');
-                }}
-                aria-label="Select registered user to add to project"
-                className="w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 pr-9 text-sm text-stone-900 outline-none transition focus:border-[#C86D3B] focus:ring-2 focus:ring-[#C86D3B]/15 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
-              >
-                <option value="">
-                  {registeredUsers.length === 0
-                    ? 'No registered users found'
-                    : `Select user (${availableCount} pending)`}
-                </option>
-                {registeredUsers.map((u) => {
+            <CustomSelect
+              value={selectedUserId}
+              onChange={(val) => {
+                setSelectedUserId(val);
+                if (formError) setFormError('');
+              }}
+              options={[
+                {
+                  value: '',
+                  label:
+                    registeredUsers.length === 0
+                      ? 'No registered users found'
+                      : `Select user (${availableCount} pending)`,
+                },
+                ...registeredUsers.map((u) => {
                   const isAdded = memberUserIdSet.has(u.id);
-                  return (
-                    <option
-                      key={u.id}
-                      value={u.id}
-                      disabled={isAdded}
-                      className={
-                        isAdded
-                          ? 'text-stone-400 dark:text-stone-500'
-                          : 'text-stone-900 dark:text-stone-100'
-                      }
-                    >
-                      {u.name} ({u.email}){isAdded ? ' — Added' : ''}
-                    </option>
-                  );
-                })}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-            </div>
+                  return {
+                    value: u.id,
+                    label: `${u.name} (${u.email})${isAdded ? ' — Added' : ''}`,
+                    disabled: isAdded,
+                  };
+                }),
+              ]}
+              ariaLabel="Select registered user to add to project"
+              className="w-full min-w-0"
+              buttonClassName="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 pr-9 text-sm text-stone-900 focus:border-[#C86D3B] focus:ring-2 focus:ring-[#C86D3B]/15 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
+              menuClassName="left-0 w-full"
+              chevronClassName="right-2.5 h-4 w-4 text-stone-400"
+            />
 
             <button
               type="submit"

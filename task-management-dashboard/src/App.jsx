@@ -578,14 +578,11 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                     canAccessActiveProject ? (
                       <CalendarView
                         tasks={visibleTasks}
+                        activityLogs={activityLogs}
                         onUpdateTask={updateTask}
                         members={activeProjectTeamMembers}
                         currentUserName={activeUserName}
-                        currentUserId={authSession?.user?.id}
-                        projectId={activeProjectId}
                         onOpenCreateTask={(dateKey) => handleOpenCreateModal('todo', dateKey)}
-                        onNotify={showNotification}
-                        onRecordActivity={recordActivity}
                       />
                     ) : (
                       <Navigate to="/projects" replace />

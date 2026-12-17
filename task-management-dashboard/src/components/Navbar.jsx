@@ -316,9 +316,8 @@ export default function Navbar({
               <button
                 type="button"
                 onClick={toggleProfileMenu}
-                className={`flex items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-[#EFECE6] dark:hover:bg-stone-800 ${
-                  showProfileMenu ? 'bg-[#EFECE6] dark:bg-stone-800' : ''
-                }`}
+                className={`flex items-center gap-2 rounded-xl px-2 py-1.5 transition hover:bg-[#EFECE6] dark:hover:bg-stone-800 ${showProfileMenu ? 'bg-[#EFECE6] dark:bg-stone-800' : ''
+                  }`}
                 title={user?.email ? `Signed in as ${user.email}` : 'Profile'}
                 aria-expanded={showProfileMenu}
                 aria-haspopup="true"
@@ -338,9 +337,8 @@ export default function Navbar({
                   {displayName}
                 </span>
                 <ChevronDown
-                  className={`hidden md:block w-3.5 h-3.5 text-stone-400 transition-transform ${
-                    showProfileMenu ? 'rotate-180' : ''
-                  }`}
+                  className={`hidden md:block w-3.5 h-3.5 text-stone-400 transition-transform ${showProfileMenu ? 'rotate-180' : ''
+                    }`}
                 />
               </button>
 
@@ -412,19 +410,7 @@ export default function Navbar({
                       )}
 
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          disabled={isUpdatingAvatar}
-                          className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-[#EFECE6] hover:bg-[#E5E0D7] dark:bg-stone-800 dark:hover:bg-stone-700 px-3 py-2 text-xs font-semibold text-stone-700 dark:text-stone-200 transition disabled:opacity-60"
-                        >
-                          <Camera className="w-3.5 h-3.5 text-[#C86D3B]" />
-                          {isUpdatingAvatar
-                            ? 'Saving...'
-                            : user?.avatarUrl
-                              ? 'Change Photo'
-                              : 'Add Photo'}
-                        </button>
+
 
                         {user?.avatarUrl && (
                           <button

@@ -1,7 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calendar, Clock, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, ChevronDown, Lock } from 'lucide-react';
+import { Calendar, Clock, Edit3, Trash2, MoreHorizontal, ArrowRight, CheckCircle2, CheckSquare, Users, Lock } from 'lucide-react';
 import { formatDate, formatTaskId, getAssigneeLabel, CURRENT_USER_NAME, TASK_PRIORITIES, TASK_CATEGORIES } from '../utils/taskHelpers';
+import CustomSelect from './CustomSelect';
 /**
  * TaskCard Component.
  * Visual representation of an individual task card.
@@ -231,29 +232,17 @@ export default function TaskCard({
       {!isLocked && (
         <div className="mt-2.5 flex items-center justify-between gap-2">
           {/* Priority Badge */}
-          <div
-            className="relative inline-flex items-center"
-            onClick={(e) => e.stopPropagation()} // 👈 Isse task details page open nahi hoga
-          >
-            <select
-              value={task.priority}
-              onChange={(e) => onUpdatePriority && onUpdatePriority(e.target.value)}
-              className={`appearance-none pl-2 pr-6 py-0.5 rounded-lg text-[11px] font-semibold border outline-none transition ${priorityConfig.badgeClass} cursor-pointer`}
-              title="Click to change priority"
-            >
-              {TASK_PRIORITIES.map((p) => (
-                <option
-                  key={p.id}
-                  value={p.id}
-                  className="bg-[#FFFDF9] dark:bg-stone-900 text-stone-800 dark:text-stone-100 font-medium"
-                >
-                  {p.label}
-                </option>
-              ))}
-            </select>
-            {/* Chhota Arrow Icon */}
-            <ChevronDown className="w-3 h-3 absolute right-2.5 pointer-events-none opacity-60" />
-          </div>
+          <CustomSelect
+            value={task.priority}
+            onChange={(val) => onUpdatePriority && onUpdatePriority(val)}
+            options={TASK_PRIORITIES.map((p) => ({ value: p.id, label: p.label }))}
+            ariaLabel="Task priority"
+            stopPropagation
+            className="inline-flex"
+            buttonClassName={`pl-2 pr-6 py-0.5 rounded-lg text-[11px] font-semibold border ${priorityConfig.badgeClass}`}
+            menuClassName="left-0 w-32"
+            chevronClassName="right-2 h-3 w-3 opacity-60"
+          />
 
           {/* Simple Due Date */}
           {task.dueDate && (
@@ -281,32 +270,26 @@ export default function TaskCard({
               <Users className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
             )}
             {!isLocked && onUpdateAssignee && teamMembers.length > 0 ? (
-              <div className="relative inline-flex items-center max-w-[125px]">
-                <select
-                  value={assignees[0] || ''}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => {
-                    e.stopPropagation();
-                    onUpdateAssignee(e.target.value);
-                  }}
-                  aria-label="Task assignee"
-                  className="appearance-none w-full truncate rounded-full bg-[#EFECE6] pl-2 pr-5 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#C86D3B]/40 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
-                >
-                  <option value="">Unassigned</option>
-                  {assignees[0] &&
-                    !teamMembers.some((m) => m.name === assignees[0]) && (
-                      <option value={assignees[0]}>
-                        {getAssigneeLabel(assignees[0], currentUserName)}
-                      </option>
-                    )}
-                  {teamMembers.map((member) => (
-                    <option key={member.id} value={member.name}>
-                      {getAssigneeLabel(member.name, currentUserName)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3 h-3 text-stone-500 dark:text-stone-400 pointer-events-none absolute right-1.5" />
-              </div>
+              <CustomSelect
+                value={assignees[0] || ''}
+                onChange={(val) => onUpdateAssignee(val)}
+                options={[
+                  { value: '', label: 'Unassigned' },
+                  ...(assignees[0] && !teamMembers.some((m) => m.name === assignees[0])
+                    ? [{ value: assignees[0], label: getAssigneeLabel(assignees[0], currentUserName) }]
+                    : []),
+                  ...teamMembers.map((member) => ({
+                    value: member.name,
+                    label: getAssigneeLabel(member.name, currentUserName),
+                  })),
+                ]}
+                ariaLabel="Task assignee"
+                stopPropagation
+                className="max-w-[125px]"
+                buttonClassName="rounded-full bg-[#EFECE6] pl-2 pr-5 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] focus:ring-1 focus:ring-[#C86D3B]/40 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
+                menuClassName="left-0 w-44"
+                chevronClassName="right-1.5 h-3 w-3 text-stone-500 dark:text-stone-400"
+              />
             ) : assignees.length > 0 ? (
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {assignees.slice(0, 1).map((assignee) => (

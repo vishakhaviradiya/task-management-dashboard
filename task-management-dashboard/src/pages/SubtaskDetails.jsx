@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Trash2,
   FolderOpen,
-  ChevronDown,
   User,
   Save,
   FileText,
@@ -22,6 +21,7 @@ import {
 import CommentsSection from '../components/CommentsSection';
 import AttachmentsSection from '../components/AttachmentsSection';
 import ConfirmModal from '../components/ConfirmModal';
+import CustomSelect from '../components/CustomSelect';
 
 /**
  * SubtaskDetails Page.
@@ -181,47 +181,40 @@ export default function SubtaskDetails({
             </span>
 
             {/* Category selector */}
-            <div className="relative inline-flex items-center">
-              <span
-                className={`w-2 h-2 rounded-full ${categoryConfig.dotColor} absolute left-3 pointer-events-none`}
-              />
-              <select
-                value={currentCategory}
-                onChange={(e) =>
-                  onUpdateSubtask &&
-                  onUpdateSubtask(task.id, subtask.id, { category: e.target.value })
-                }
-                aria-label="Subtask category"
-                className="appearance-none pl-7 pr-8 py-1 rounded-xl text-xs font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-transparent focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-              >
-                {TASK_CATEGORIES.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 text-stone-400 absolute right-3 pointer-events-none" />
-            </div>
+            <CustomSelect
+              value={currentCategory}
+              onChange={(val) =>
+                onUpdateSubtask && onUpdateSubtask(task.id, subtask.id, { category: val })
+              }
+              options={TASK_CATEGORIES.map((cat) => ({
+                value: cat.id,
+                label: cat.label,
+                dotColor: cat.dotColor,
+              }))}
+              leadingDotColor={categoryConfig.dotColor}
+              ariaLabel="Subtask category"
+              className="inline-flex"
+              buttonClassName="pl-3 pr-8 py-1 rounded-xl text-xs font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-transparent focus:ring-2 focus:ring-[#C86D3B]/20"
+              menuClassName="left-0 w-44"
+              chevronClassName="right-2.5 h-3 w-3 text-stone-400"
+            />
 
             {/* Priority selector */}
-            <div className="relative inline-flex items-center">
-              <select
-                value={currentPriority}
-                onChange={(e) =>
-                  onUpdateSubtask &&
-                  onUpdateSubtask(task.id, subtask.id, { priority: e.target.value })
-                }
-                aria-label="Subtask priority"
-                className={`appearance-none pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer ${priorityConfig.badgeClass}`}
-              >
-                {TASK_PRIORITIES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label} Priority
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 currentColor opacity-60 absolute right-3 pointer-events-none" />
-            </div>
+            <CustomSelect
+              value={currentPriority}
+              onChange={(val) =>
+                onUpdateSubtask && onUpdateSubtask(task.id, subtask.id, { priority: val })
+              }
+              options={TASK_PRIORITIES.map((p) => ({
+                value: p.id,
+                label: `${p.label} Priority`,
+              }))}
+              ariaLabel="Subtask priority"
+              className="inline-flex"
+              buttonClassName={`pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:ring-2 focus:ring-[#C86D3B]/20 ${priorityConfig.badgeClass}`}
+              menuClassName="left-0 w-40"
+              chevronClassName="right-2.5 h-3 w-3 opacity-60"
+            />
           </div>
 
           {/* Quick status selector */}
@@ -229,24 +222,18 @@ export default function SubtaskDetails({
             <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
               Status:
             </span>
-            <div className="relative inline-flex items-center">
-              <select
-                value={currentStatus}
-                onChange={(e) =>
-                  onUpdateSubtask &&
-                  onUpdateSubtask(task.id, subtask.id, { status: e.target.value })
-                }
-                aria-label="Subtask status"
-                className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-              >
-                {TASK_STATUSES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
-            </div>
+            <CustomSelect
+              value={currentStatus}
+              onChange={(val) =>
+                onUpdateSubtask && onUpdateSubtask(task.id, subtask.id, { status: val })
+              }
+              options={TASK_STATUSES.map((s) => ({ value: s.id, label: s.label }))}
+              ariaLabel="Subtask status"
+              className="inline-flex"
+              buttonClassName="pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:ring-2 focus:ring-[#C86D3B]/20"
+              menuClassName="right-0 w-36"
+              chevronClassName="right-3 h-3.5 w-3.5 text-stone-400"
+            />
           </div>
         </div>
 
@@ -366,25 +353,25 @@ export default function SubtaskDetails({
                 </span>
                 <div className="mt-1.5 flex items-center gap-2">
                   <User className="w-4 h-4 text-indigo-500 shrink-0" />
-                  <div className="relative flex-1">
-                    <select
-                      value={subtask.assignee || ''}
-                      onChange={(e) =>
-                        onUpdateSubtask &&
-                        onUpdateSubtask(task.id, subtask.id, { assignee: e.target.value })
-                      }
-                      aria-label="Subtask assignee"
-                      className="w-full appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-semibold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 outline-none cursor-pointer"
-                    >
-                      <option value="">Unassigned</option>
-                      {(teamMembers || []).map((m) => (
-                        <option key={m.id} value={m.name}>
-                          {getAssigneeLabel(m.name, currentUserName)}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
+                  <CustomSelect
+                    value={subtask.assignee || ''}
+                    onChange={(val) =>
+                      onUpdateSubtask &&
+                      onUpdateSubtask(task.id, subtask.id, { assignee: val })
+                    }
+                    options={[
+                      { value: '', label: 'Unassigned' },
+                      ...(teamMembers || []).map((m) => ({
+                        value: m.name,
+                        label: getAssigneeLabel(m.name, currentUserName),
+                      })),
+                    ]}
+                    ariaLabel="Subtask assignee"
+                    className="flex-1"
+                    buttonClassName="pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-semibold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200"
+                    menuClassName="left-0 w-full"
+                    chevronClassName="right-3 h-3.5 w-3.5 text-stone-400"
+                  />
                 </div>
               </div>
             </div>

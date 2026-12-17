@@ -37,6 +37,7 @@ import {
 import ConfirmModal from '../components/ConfirmModal';
 import CommentsSection from '../components/CommentsSection';
 import AttachmentsSection from '../components/AttachmentsSection';
+import CustomSelect from '../components/CustomSelect';
 
 /**
  * Categorize an activity timestamp into Azure-style date buckets.
@@ -335,47 +336,38 @@ export default function TaskDetails({
             </span>
 
             {/* Category Selector */}
-            <div className="relative inline-flex items-center">
-              <span
-                className={`w-2 h-2 rounded-full ${categoryConfig.dotColor} absolute left-3 pointer-events-none`}
-              />
-              <select
-                value={task.category}
-                disabled={isTaskLocked}
-                onChange={(e) => onUpdateTask(task.id, { category: e.target.value })}
-                aria-label="Task category"
-                className={`appearance-none pl-7 pr-8 py-1 rounded-xl text-xs font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-transparent focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 ${
-                  isTaskLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                }`}
-              >
-                {TASK_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 text-stone-400 absolute right-3 pointer-events-none" />
-            </div>
+            <CustomSelect
+              value={task.category}
+              disabled={isTaskLocked}
+              onChange={(val) => onUpdateTask(task.id, { category: val })}
+              options={TASK_CATEGORIES.map((c) => ({
+                value: c.id,
+                label: c.label,
+                dotColor: c.dotColor,
+              }))}
+              leadingDotColor={categoryConfig.dotColor}
+              ariaLabel="Task category"
+              className="inline-flex"
+              buttonClassName="pl-3 pr-8 py-1 rounded-xl text-xs font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-700 dark:text-stone-300 border border-transparent focus:ring-2 focus:ring-[#C86D3B]/20"
+              menuClassName="left-0 w-44"
+              chevronClassName="right-2.5 h-3 w-3 text-stone-400"
+            />
 
             {/* Priority Selector */}
-            <div className="relative inline-flex items-center">
-              <select
-                value={task.priority}
-                disabled={isTaskLocked}
-                onChange={(e) => onUpdateTask(task.id, { priority: e.target.value })}
-                aria-label="Task priority"
-                className={`appearance-none pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 ${priorityConfig.badgeClass} ${
-                  isTaskLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                }`}
-              >
-                {TASK_PRIORITIES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label} Priority
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3 h-3 currentColor opacity-60 absolute right-3 pointer-events-none" />
-            </div>
+            <CustomSelect
+              value={task.priority}
+              disabled={isTaskLocked}
+              onChange={(val) => onUpdateTask(task.id, { priority: val })}
+              options={TASK_PRIORITIES.map((p) => ({
+                value: p.id,
+                label: `${p.label} Priority`,
+              }))}
+              ariaLabel="Task priority"
+              className="inline-flex"
+              buttonClassName={`pl-3 pr-8 py-1 rounded-xl text-xs font-bold border focus:ring-2 focus:ring-[#C86D3B]/20 ${priorityConfig.badgeClass}`}
+              menuClassName="left-0 w-40"
+              chevronClassName="right-2.5 h-3 w-3 opacity-60"
+            />
           </div>
 
           {/* Quick assignee & status selectors */}
@@ -397,53 +389,43 @@ export default function TaskDetails({
                   />
                 ) : null;
               })()}
-              <div className="relative inline-flex items-center">
-                <select
-                  value={(Array.isArray(task.assignees) && task.assignees[0]) || ''}
-                  disabled={isTaskLocked}
-                  onChange={(e) =>
-                    onUpdateTask(task.id, {
-                      assignees: e.target.value ? [e.target.value] : [],
-                    })
-                  }
-                  aria-label="Task assignee"
-                  className={`appearance-none pl-3 pr-8 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 ${
-                    isTaskLocked ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                  }`}
-                >
-                  <option value="">Unassigned</option>
-                  {Array.isArray(task.assignees) &&
-                    task.assignees[0] &&
-                    !teamMembers.some((m) => m.name === task.assignees[0]) && (
-                      <option value={task.assignees[0]}>{task.assignees[0]}</option>
-                    )}
-                  {teamMembers.map((member) => (
-                    <option key={member.id} value={member.name}>
-                      {member.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3 pointer-events-none" />
-              </div>
+              <CustomSelect
+                value={(Array.isArray(task.assignees) && task.assignees[0]) || ''}
+                disabled={isTaskLocked}
+                onChange={(val) =>
+                  onUpdateTask(task.id, {
+                    assignees: val ? [val] : [],
+                  })
+                }
+                options={[
+                  { value: '', label: 'Unassigned' },
+                  ...(Array.isArray(task.assignees) &&
+                  task.assignees[0] &&
+                  !teamMembers.some((m) => m.name === task.assignees[0])
+                    ? [{ value: task.assignees[0], label: task.assignees[0] }]
+                    : []),
+                  ...teamMembers.map((member) => ({ value: member.name, label: member.name })),
+                ]}
+                ariaLabel="Task assignee"
+                className="inline-flex min-w-[120px]"
+                buttonClassName="pl-3 pr-8 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:ring-2 focus:ring-[#C86D3B]/20"
+                menuClassName="right-0 w-44"
+                chevronClassName="right-2.5 h-3.5 w-3.5 text-stone-400"
+              />
             </div>
 
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-stone-500 dark:text-stone-400">Status:</span>
-              <div className="relative inline-flex items-center">
-                <select
-                  value={task.status}
-                  onChange={(e) => onUpdateTask(task.id, { status: e.target.value })}
-                  aria-label="Task status"
-                  className="appearance-none pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-                >
-                  {TASK_STATUSES.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-stone-400 absolute right-3.5 pointer-events-none" />
-              </div>
+              <CustomSelect
+                value={task.status}
+                onChange={(val) => onUpdateTask(task.id, { status: val })}
+                options={TASK_STATUSES.map((s) => ({ value: s.id, label: s.label }))}
+                ariaLabel="Task status"
+                className="inline-flex min-w-[115px]"
+                buttonClassName="pl-3 pr-9 py-1.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-xs font-bold bg-[#FFFDF9] dark:bg-stone-800 text-stone-800 dark:text-stone-200 focus:ring-2 focus:ring-[#C86D3B]/20"
+                menuClassName="right-0 w-36"
+                chevronClassName="right-3 h-3.5 w-3.5 text-stone-400"
+              />
             </div>
           </div>
         </div>
@@ -1022,27 +1004,29 @@ export default function TaskDetails({
                                         className="h-5 w-5 shrink-0 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700"
                                       />
                                     )}
-                                    <select
+                                    <CustomSelect
                                       value={subtask.assignee || ''}
-                                      onClick={(e) => e.stopPropagation()}
-                                      onChange={(e) => {
-                                        e.stopPropagation();
-                                        onUpdateSubtask(task.id, subtask.id, { assignee: e.target.value });
-                                      }}
-                                      aria-label="Subtask assignee"
-                                      className="max-w-[110px] h-6 px-2 text-[10px] font-semibold rounded-full bg-[#EFECE6] text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300 border border-[#E7E5E0] dark:border-amber-800 truncate cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#C86D3B]/40"
-                                    >
-                                      <option value="">Unassigned</option>
-                                      {subtask.assignee &&
-                                        !teamMembers.some((m) => m.name === subtask.assignee) && (
-                                          <option value={subtask.assignee}>{subtask.assignee}</option>
-                                        )}
-                                      {teamMembers.map((member) => (
-                                        <option key={member.id} value={member.name}>
-                                          {member.name}
-                                        </option>
-                                      ))}
-                                    </select>
+                                      onChange={(val) =>
+                                        onUpdateSubtask(task.id, subtask.id, { assignee: val })
+                                      }
+                                      options={[
+                                        { value: '', label: 'Unassigned' },
+                                        ...(subtask.assignee &&
+                                        !teamMembers.some((m) => m.name === subtask.assignee)
+                                          ? [{ value: subtask.assignee, label: subtask.assignee }]
+                                          : []),
+                                        ...teamMembers.map((member) => ({
+                                          value: member.name,
+                                          label: member.name,
+                                        })),
+                                      ]}
+                                      ariaLabel="Subtask assignee"
+                                      stopPropagation
+                                      className="max-w-[115px]"
+                                      buttonClassName="h-6 pl-2 pr-5 text-[10px] font-semibold rounded-full bg-[#EFECE6] text-[#9E4F24] dark:bg-amber-950/60 dark:text-amber-300 border border-[#E7E5E0] dark:border-amber-800 focus:ring-1 focus:ring-[#C86D3B]/40"
+                                      menuClassName="left-0 w-40"
+                                      chevronClassName="right-1.5 h-2.5 w-2.5 text-[#9E4F24] dark:text-amber-300"
+                                    />
                                   </div>
                                 ) : (
                                   <span

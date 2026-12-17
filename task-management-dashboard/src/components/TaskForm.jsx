@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, AlertCircle, ChevronDown } from 'lucide-react';
+import { X, AlertCircle } from 'lucide-react';
 import {
   TASK_STATUSES,
   TASK_PRIORITIES,
@@ -8,6 +8,7 @@ import {
   getAssigneeLabel,
   CURRENT_USER_NAME,
 } from '../utils/taskHelpers';
+import CustomSelect from './CustomSelect';
 
 /**
  * TaskForm Component (Modal Dialog).
@@ -228,24 +229,24 @@ export default function TaskForm({
                 No team members available. Add members from the Team Members page.
               </p>
             ) : (
-              <div className="relative">
-                <select
-                  id="task-assignee"
-                  disabled={isDoneTask}
-                  value={formData.assignees[0] || ''}
-                  onChange={(event) => handleAssigneeChange(event.target.value)}
-                  className={`w-full appearance-none rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 pr-9 text-sm font-medium text-stone-900 transition focus:border-[#C86D3B] focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100 dark:focus:ring-indigo-950 ${isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                    }`}
-                >
-                  <option value="">Unassigned</option>
-                  {teamMembers.map((member) => (
-                    <option key={member.id} value={member.name}>
-                      {getAssigneeLabel(member.name, currentUserName)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
-              </div>
+              <CustomSelect
+                id="task-assignee"
+                disabled={isDoneTask}
+                value={formData.assignees[0] || ''}
+                onChange={handleAssigneeChange}
+                options={[
+                  { value: '', label: 'Unassigned' },
+                  ...teamMembers.map((member) => ({
+                    value: member.name,
+                    label: getAssigneeLabel(member.name, currentUserName),
+                  })),
+                ]}
+                ariaLabel="Assign to team"
+                className="w-full"
+                buttonClassName="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3.5 py-2.5 pr-9 text-sm font-medium text-stone-900 focus:border-[#C86D3B] focus:ring-2 focus:ring-indigo-200 dark:border-stone-700 dark:bg-stone-800/60 dark:text-stone-100 dark:focus:ring-indigo-950"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3 h-4 w-4 text-stone-400"
+              />
             )}
           </div>
 
@@ -255,46 +256,38 @@ export default function TaskForm({
               <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Category <span className="text-rose-500">*</span>
               </label>
-              <div className="relative">
-                <select
-                  name="category"
-                  disabled={isDoneTask}
-                  value={formData.category}
-                  onChange={handleChange}
-                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                    }`}
-                >
-                  {TASK_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.id}>
-                      {cat.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomSelect
+                disabled={isDoneTask}
+                value={formData.category}
+                onChange={(val) => setFormData((prev) => ({ ...prev, category: val }))}
+                options={TASK_CATEGORIES.map((cat) => ({
+                  value: cat.id,
+                  label: cat.label,
+                  dotColor: cat.dotColor,
+                }))}
+                ariaLabel="Category"
+                className="w-full"
+                buttonClassName="pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3 h-4 w-4 text-stone-400"
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Priority <span className="text-rose-500">*</span>
               </label>
-              <div className="relative">
-                <select
-                  name="priority"
-                  disabled={isDoneTask}
-                  value={formData.priority}
-                  onChange={handleChange}
-                  className={`w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 ${isDoneTask ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
-                    }`}
-                >
-                  {TASK_PRIORITIES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomSelect
+                disabled={isDoneTask}
+                value={formData.priority}
+                onChange={(val) => setFormData((prev) => ({ ...prev, priority: val }))}
+                options={TASK_PRIORITIES.map((p) => ({ value: p.id, label: p.label }))}
+                ariaLabel="Priority"
+                className="w-full"
+                buttonClassName="pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3 h-4 w-4 text-stone-400"
+              />
             </div>
           </div>
 
@@ -304,21 +297,16 @@ export default function TaskForm({
               <label className="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5">
                 Status <span className="text-rose-500">*</span>
               </label>
-              <div className="relative">
-                <select
-                  name="status"
-                  value={formData.status}
-                  onChange={handleChange}
-                  className="w-full appearance-none pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 transition focus:outline-none focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950 cursor-pointer"
-                >
-                  {TASK_STATUSES.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomSelect
+                value={formData.status}
+                onChange={(val) => setFormData((prev) => ({ ...prev, status: val }))}
+                options={TASK_STATUSES.map((s) => ({ value: s.id, label: s.label }))}
+                ariaLabel="Status"
+                className="w-full"
+                buttonClassName="pl-3.5 pr-9 py-2.5 rounded-xl border border-[#E7E5E0] dark:border-stone-700 text-sm font-medium bg-[#FAF8F4] dark:bg-stone-800/60 text-stone-900 dark:text-stone-100 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-950"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3 h-4 w-4 text-stone-400"
+              />
             </div>
 
             <div>

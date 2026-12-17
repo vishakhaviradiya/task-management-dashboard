@@ -1,29 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus, X, Clock, CheckCircle2 } from 'lucide-react';
 import { formatTaskId, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
-import { supabase } from '../utils/supabaseClient';
-
-const EVENT_TYPES = [
-  {
-    id: 'release',
-    label: 'Release Day',
-    pill: 'bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-    dot: 'bg-blue-500',
-  },
-  {
-    id: 'leave',
-    label: 'Leave',
-    pill: 'bg-purple-100 text-purple-800 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
-    dot: 'bg-purple-500',
-  },
-  {
-    id: 'meeting',
-    label: 'Meeting',
-    pill: 'bg-cyan-100 text-cyan-800 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800',
-    dot: 'bg-cyan-500',
-  },
-];
+import CustomSelect from '../components/CustomSelect';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -96,21 +75,26 @@ const getDueHighlight = (task, todayKey) => {
 
 export default function CalendarView({
   tasks = [],
+  activityLogs = [],
   onUpdateTask,
   members = [],
   currentUserName = '',
-  currentUserId = null,
-  projectId = null,
   onOpenCreateTask,
-  onNotify,
-  onRecordActivity,
 }) {
   const navigate = useNavigate();
   const [currentMonth, setCurrentMonth] = useState(() => {
     const today = new Date();
     return new Date(today.getFullYear(), today.getMonth(), 1);
   });
+  const [anchorDate, setAnchorDate] = useState(() => new Date());
+  const [calendarViewMode, setCalendarViewMode] = useState('month'); // 'month' | 'week'
+  const [quickPeriod, setQuickPeriod] = useState(null); // null | 'yesterday' | 'today' | 'last_week'
   const [todayKey] = useState(() => toDateKey(new Date()));
+  const [yesterdayKey] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return toDateKey(d);
+  });
   const [selectedDateKey, setSelectedDateKey] = useState(null);
   const [draggedTaskId, setDraggedTaskId] = useState(null);
   const [dragOverDateKey, setDragOverDateKey] = useState(null);
@@ -119,83 +103,6 @@ export default function CalendarView({
   const [onlyMyTasks, setOnlyMyTasks] = useState(false);
   const [memberFilter, setMemberFilter] = useState('all');
   const [hideDone, setHideDone] = useState(false);
-
-  // Team Calendar Events (Release Day, Leave, Meeting)
-  const [events, setEvents] = useState([]);
-  const [showEventForm, setShowEventForm] = useState(false);
-  const [eventTitle, setEventTitle] = useState('');
-  const [eventType, setEventType] = useState('release');
-
-  const fetchEvents = useCallback(async () => {
-    if (!currentUserId) {
-      setEvents([]);
-      return;
-    }
-    try {
-      let query = supabase
-        .from('calendar_events')
-        .select('*')
-        .order('event_date', { ascending: true });
-      if (projectId) query = query.eq('project_id', projectId);
-      const { data, error } = await query;
-      if (error) {
-        console.warn('Calendar events fetch skipped:', error.message);
-        return;
-      }
-      setEvents(data || []);
-    } catch (err) {
-      console.warn('Calendar events error:', err);
-    }
-  }, [currentUserId, projectId]);
-
-  useEffect(() => {
-    fetchEvents();
-  }, [fetchEvents]);
-
-  const handleAddEvent = async (e) => {
-    e.preventDefault();
-    const cleanTitle = eventTitle.trim();
-    if (!cleanTitle || !selectedDateKey) return;
-
-    const newEvent = {
-      id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      project_id: projectId || null,
-      title: cleanTitle,
-      event_date: selectedDateKey,
-      type: eventType,
-      created_by: currentUserId || null,
-    };
-
-    setEvents((prev) => [...prev, newEvent]);
-    setEventTitle('');
-    setShowEventForm(false);
-
-    if (currentUserId) {
-      const { error } = await supabase.from('calendar_events').insert([newEvent]);
-      if (error) {
-        console.error('Supabase add calendar event error:', error.message);
-        onNotify?.('error', 'Failed to Save Event', error.message);
-        fetchEvents();
-        return;
-      }
-    }
-    const typeLabel = EVENT_TYPES.find((t) => t.id === eventType)?.label || eventType;
-    onRecordActivity?.('calendar_event', cleanTitle, `added ${typeLabel} event on ${selectedDateKey}`);
-    onNotify?.('success', 'Event Added', `"${cleanTitle}" added on ${selectedDateKey}.`);
-  };
-
-  const handleDeleteEvent = async (evt) => {
-    setEvents((prev) => prev.filter((item) => item.id !== evt.id));
-    if (currentUserId) {
-      const { error } = await supabase.from('calendar_events').delete().eq('id', evt.id);
-      if (error) {
-        onNotify?.('error', 'Failed to Delete Event', error.message);
-        fetchEvents();
-        return;
-      }
-    }
-    onRecordActivity?.('calendar_event', evt.title, `removed event on ${evt.event_date}`);
-  };
 
   const filteredTasks = useMemo(() => {
     const me = (currentUserName || '').trim().toLowerCase();
@@ -217,17 +124,6 @@ export default function CalendarView({
     });
   }, [tasks, hideDone, onlyMyTasks, memberFilter, currentUserName]);
 
-  const eventsByDate = useMemo(() => {
-    const map = new Map();
-    events.forEach((evt) => {
-      if (!evt?.event_date) return;
-      const list = map.get(evt.event_date) || [];
-      list.push(evt);
-      map.set(evt.event_date, list);
-    });
-    return map;
-  }, [events]);
-
   const tasksByDate = useMemo(() => {
     const result = new Map();
     filteredTasks.forEach((task) => {
@@ -240,6 +136,19 @@ export default function CalendarView({
   }, [filteredTasks]);
 
   const calendarDays = useMemo(() => {
+    if (calendarViewMode === 'week') {
+      const startOfWeek = new Date(
+        anchorDate.getFullYear(),
+        anchorDate.getMonth(),
+        anchorDate.getDate() - anchorDate.getDay()
+      );
+      return Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(startOfWeek);
+        date.setDate(startOfWeek.getDate() + index);
+        return date;
+      });
+    }
+
     const firstDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
     const gridStart = new Date(
       firstDay.getFullYear(),
@@ -252,16 +161,71 @@ export default function CalendarView({
       date.setDate(gridStart.getDate() + index);
       return date;
     });
-  }, [currentMonth]);
+  }, [currentMonth, calendarViewMode, anchorDate]);
 
-  const monthLabel = currentMonth.toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  });
+  const projectActivityLogs = useMemo(() => {
+    const taskIds = new Set(tasks.map((t) => String(t.id)));
+    const taskTitles = new Set(tasks.map((t) => String(t.title || '').trim().toLowerCase()));
+    return (activityLogs || []).filter((log) => {
+      if (log.taskId && taskIds.has(String(log.taskId))) return true;
+      if (!log.taskId && log.taskTitle) {
+        return taskTitles.has(String(log.taskTitle).trim().toLowerCase());
+      }
+      return false;
+    });
+  }, [activityLogs, tasks]);
+
+  const activityByDate = useMemo(() => {
+    const map = new Map();
+    projectActivityLogs.forEach((log) => {
+      if (!log?.time) return;
+      const d = new Date(log.time);
+      if (Number.isNaN(d.getTime())) return;
+      const key = toDateKey(d);
+      const list = map.get(key) || [];
+      list.push(log);
+      map.set(key, list);
+    });
+    return map;
+  }, [projectActivityLogs]);
+
+  const lastWeekSummary = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekStart = new Date(todayStart);
+    weekStart.setDate(todayStart.getDate() - 6);
+
+    const recentLogs = projectActivityLogs.filter((log) => {
+      if (!log?.time) return false;
+      const d = new Date(log.time);
+      if (Number.isNaN(d.getTime())) return false;
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      return dayStart >= weekStart && dayStart <= todayStart;
+    });
+
+    const completedTasks = tasks.filter((t) => {
+      if (t.status !== 'done' || !t.updatedAt) return false;
+      const d = new Date(t.updatedAt);
+      if (Number.isNaN(d.getTime())) return false;
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      return dayStart >= weekStart && dayStart <= todayStart;
+    });
+
+    return { recentLogs, completedTasks };
+  }, [projectActivityLogs, tasks]);
+
+  const monthLabel =
+    calendarViewMode === 'week' && calendarDays.length === 7
+      ? `${calendarDays[0].toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${calendarDays[6].toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`
+      : currentMonth.toLocaleDateString(undefined, {
+          month: 'long',
+          year: 'numeric',
+        });
   const selectedDate = selectedDateKey
     ? new Date(`${selectedDateKey}T00:00:00`)
     : null;
   const selectedDateTasks = selectedDateKey ? tasksByDate.get(selectedDateKey) || [] : [];
+  const selectedDateActivity = selectedDateKey ? activityByDate.get(selectedDateKey) || [] : [];
   const selectedDateLabel = selectedDate
     ? selectedDate.toLocaleDateString(undefined, {
         weekday: 'long',
@@ -272,7 +236,10 @@ export default function CalendarView({
     : 'Select a date';
 
   const handleSelectDate = (date) => {
-    setSelectedDateKey(toDateKey(date));
+    const key = toDateKey(date);
+    setSelectedDateKey(key);
+    setAnchorDate(date);
+    setQuickPeriod(key === todayKey ? 'today' : key === yesterdayKey ? 'yesterday' : null);
     if (
       date.getMonth() !== currentMonth.getMonth() ||
       date.getFullYear() !== currentMonth.getFullYear()
@@ -281,10 +248,32 @@ export default function CalendarView({
     }
   };
 
+  const handleQuickJump = (period) => {
+    if (!period) {
+      setQuickPeriod(null);
+      return;
+    }
+    if (period === 'last_week') {
+      setQuickPeriod('last_week');
+      setSelectedDateKey(null);
+      return;
+    }
+
+    const target = new Date();
+    if (period === 'yesterday') {
+      target.setDate(target.getDate() - 1);
+    }
+    const key = toDateKey(target);
+    setCurrentMonth(new Date(target.getFullYear(), target.getMonth(), 1));
+    setAnchorDate(target);
+    setSelectedDateKey(key);
+    setQuickPeriod(period);
+  };
+
   return (
     <section className="max-w-7xl mx-auto space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <header className="space-y-3">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <CalendarDays className="h-5 w-5 text-[#C86D3B] dark:text-amber-400" />
             <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
@@ -296,52 +285,93 @@ export default function CalendarView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const today = new Date();
-              setCurrentMonth(new Date(today.getFullYear(), today.getMonth(), 1));
-              setSelectedDateKey(todayKey);
-            }}
-            className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 text-xs font-semibold text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
-          >
-            Today
-          </button>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() =>
-                {
+        {/* Below Calendar heading: Month / Week Toggle + < Month > + Quick Jump */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex shrink-0 items-center whitespace-nowrap rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-0.5 dark:border-stone-700 dark:bg-stone-900">
+              {['month', 'week'].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setCalendarViewMode(mode)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                    calendarViewMode === mode
+                      ? 'bg-[#C86D3B] text-white shadow-xs'
+                      : 'text-stone-600 hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
                   setSelectedDateKey(null);
-                  setCurrentMonth(
-                    (month) => new Date(month.getFullYear(), month.getMonth() - 1, 1)
-                  );
-                }
-              }
-              aria-label="Previous month"
-              className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-2 text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="min-w-36 text-center text-sm font-bold text-stone-800 dark:text-stone-100">
-              {monthLabel}
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                {
+                  setQuickPeriod(null);
+                  if (calendarViewMode === 'week') {
+                    const prevWeek = new Date(anchorDate);
+                    prevWeek.setDate(anchorDate.getDate() - 7);
+                    setAnchorDate(prevWeek);
+                    setCurrentMonth(new Date(prevWeek.getFullYear(), prevWeek.getMonth(), 1));
+                  } else {
+                    setCurrentMonth(
+                      (month) => new Date(month.getFullYear(), month.getMonth() - 1, 1)
+                    );
+                  }
+                }}
+                aria-label={calendarViewMode === 'week' ? 'Previous week' : 'Previous month'}
+                className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-2 text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="min-w-32 whitespace-nowrap px-1 text-center text-sm font-bold text-stone-800 dark:text-stone-100">
+                {monthLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
                   setSelectedDateKey(null);
-                  setCurrentMonth(
-                    (month) => new Date(month.getFullYear(), month.getMonth() + 1, 1)
-                  );
-                }
-              }
-              aria-label="Next month"
-              className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-2 text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+                  setQuickPeriod(null);
+                  if (calendarViewMode === 'week') {
+                    const nextWeek = new Date(anchorDate);
+                    nextWeek.setDate(anchorDate.getDate() + 7);
+                    setAnchorDate(nextWeek);
+                    setCurrentMonth(new Date(nextWeek.getFullYear(), nextWeek.getMonth(), 1));
+                  } else {
+                    setCurrentMonth(
+                      (month) => new Date(month.getFullYear(), month.getMonth() + 1, 1)
+                    );
+                  }
+                }}
+                aria-label={calendarViewMode === 'week' ? 'Next week' : 'Next month'}
+                className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-2 text-stone-600 transition hover:bg-[#FAF8F4] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Period Dropdown: Today / Yesterday / Last Week */}
+          <div className="flex items-center justify-end shrink-0">
+            <CustomSelect
+              value={quickPeriod || ''}
+              onChange={handleQuickJump}
+              placeholder="Quick Jump"
+              options={[
+                { value: '', label: 'Quick Jump' },
+                { value: 'today', label: 'Today' },
+                { value: 'yesterday', label: 'Yesterday' },
+                { value: 'last_week', label: 'Last Week' },
+              ]}
+              ariaLabel="Quick jump period"
+              className="w-36"
+              buttonClassName="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] pl-3 pr-8 py-2 text-xs font-semibold text-stone-700 focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
+              menuClassName="right-0 w-36"
+              chevronClassName="right-2.5 h-3.5 w-3.5 text-stone-400"
+            />
           </div>
         </div>
       </header>
@@ -373,19 +403,19 @@ export default function CalendarView({
           </button>
         </div>
 
-        <select
+        <CustomSelect
           value={memberFilter}
-          onChange={(e) => setMemberFilter(e.target.value)}
-          aria-label="Filter by member"
-          className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-stone-700 outline-none focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-        >
-          <option value="all">All Members</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.name}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+          onChange={setMemberFilter}
+          options={[
+            { value: 'all', label: 'All Members' },
+            ...members.map((m) => ({ value: m.name, label: m.name })),
+          ]}
+          ariaLabel="Filter by member"
+          className="w-auto min-w-[130px]"
+          buttonClassName="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] pl-3 pr-8 py-1.5 text-xs font-semibold text-stone-700 focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
+          menuClassName="left-0 w-44"
+          chevronClassName="right-2.5 h-3.5 w-3.5 text-stone-400"
+        />
 
         <button
           type="button"
@@ -406,7 +436,7 @@ export default function CalendarView({
 
       <div
         className={`grid gap-5 ${
-          selectedDateKey ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''
+          selectedDateKey || quickPeriod === 'last_week' ? 'lg:grid-cols-[minmax(0,1fr)_330px]' : ''
         }`}
       >
         <div className="overflow-hidden rounded-2xl border border-stone-200/80 bg-[#FFFDF9] shadow-sm dark:border-stone-800 dark:bg-stone-900">
@@ -472,7 +502,7 @@ export default function CalendarView({
                           onUpdateTask(taskId, { dueDate: dateKey });
                         }
                       }}
-                      className={`min-h-28 relative cursor-pointer p-2 transition-all ${
+                      className={`${calendarViewMode === 'week' ? 'min-h-56' : 'min-h-28'} relative cursor-pointer p-2 transition-all ${
                         isCurrentMonth ? workloadStyle.current : workloadStyle.adjacent
                       } ${
                         dragOverDateKey === dateKey
@@ -510,19 +540,6 @@ export default function CalendarView({
                       </div>
 
                       <div className="space-y-1">
-                        {(eventsByDate.get(dateKey) || []).slice(0, 2).map((evt) => {
-                          const cfg = EVENT_TYPES.find((t) => t.id === evt.type) || EVENT_TYPES[0];
-                          return (
-                            <div
-                              key={evt.id}
-                              title={`${cfg.label}: ${evt.title}`}
-                              className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${cfg.pill}`}
-                            >
-                              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${cfg.dot}`} />
-                              <span className="truncate">{evt.title}</span>
-                            </div>
-                          );
-                        })}
                         {dateTasks.slice(0, 3).map((task) => {
                           const dueHighlight = getDueHighlight(task, todayKey);
                           const isBeingDragged = draggedTaskId === task.id || String(draggedTaskId) === String(task.id);
@@ -606,89 +623,17 @@ export default function CalendarView({
             </button>
           </div>
 
-          {/* Quick Actions: + Add Task & + Event */}
-          <div className="mt-3 flex items-center gap-2">
-            {onOpenCreateTask && (
+          {/* Quick Action: + Add Task */}
+          {onOpenCreateTask && (
+            <div className="mt-3">
               <button
                 type="button"
                 onClick={() => onOpenCreateTask(selectedDateKey)}
-                className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#C86D3B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B45D2E]"
+                className="inline-flex w-full items-center justify-center gap-1 rounded-xl bg-[#C86D3B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#B45D2E]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Task
               </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowEventForm((prev) => !prev)}
-              className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:border-[#C86D3B]/50 hover:text-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Event
-            </button>
-          </div>
-
-          {showEventForm && (
-            <form
-              onSubmit={handleAddEvent}
-              className="mt-3 space-y-2 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] p-3 dark:border-stone-800 dark:bg-stone-950/60"
-            >
-              <input
-                type="text"
-                required
-                value={eventTitle}
-                onChange={(e) => setEventTitle(e.target.value)}
-                placeholder="e.g. Release v1.2, Team Leave"
-                className="w-full rounded-lg border border-[#E7E5E0] bg-[#FFFDF9] px-2.5 py-1.5 text-xs text-stone-900 outline-none focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
-              />
-              <div className="flex items-center gap-2">
-                <div className="relative flex-1">
-                  <select
-                    value={eventType}
-                    onChange={(e) => setEventType(e.target.value)}
-                    className="w-full appearance-none rounded-lg border border-[#E7E5E0] bg-[#FFFDF9] pl-2.5 pr-8 py-1.5 text-xs font-medium text-stone-700 outline-none cursor-pointer dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"
-                  >
-                    {EVENT_TYPES.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-500 dark:text-stone-400" />
-                </div>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#C86D3B] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#B45D2E]"
-                >
-                  Save
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Events for selected date */}
-          {(eventsByDate.get(selectedDateKey) || []).length > 0 && (
-            <div className="mt-3 space-y-1.5">
-              <p className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">Events</p>
-              {(eventsByDate.get(selectedDateKey) || []).map((evt) => {
-                const cfg = EVENT_TYPES.find((t) => t.id === evt.type) || EVENT_TYPES[0];
-                return (
-                  <div
-                    key={evt.id}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${cfg.pill}`}
-                  >
-                    <span className="truncate">{evt.title}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteEvent(evt)}
-                      aria-label={`Delete ${evt.title}`}
-                      className="shrink-0 opacity-70 hover:opacity-100"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
             </div>
           )}
 
@@ -732,7 +677,7 @@ export default function CalendarView({
                       <span className="text-[10px] font-mono font-bold text-stone-400">
                         {formatTaskId(task.id)}
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex shrink-0 items-center gap-1">
                         {dueHighlight && (
                           <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${dueHighlight.badge}`}>
                             {dueHighlight.label}
@@ -760,10 +705,166 @@ export default function CalendarView({
               })}
             </div>
           ) : (
-            <p className="py-6 text-center text-xs text-stone-400 dark:text-stone-500">
+            <p className="py-4 text-center text-xs text-stone-400 dark:text-stone-500">
               No tasks are due on this date.
             </p>
           )}
+
+          {/* Work Activity on Selected Day (e.g. Yesterday / Today) */}
+          <div className="mt-4 border-t border-[#E7E5E0] pt-3 dark:border-stone-800">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                <Clock className="h-3.5 w-3.5 text-[#C86D3B]" />
+                Work Activity ({selectedDateActivity.length})
+              </p>
+            </div>
+            {selectedDateActivity.length > 0 ? (
+              <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
+                {selectedDateActivity.map((log) => {
+                  const timeLabel = log.time
+                    ? new Date(log.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : '';
+                  return (
+                    <button
+                      key={log.id}
+                      type="button"
+                      onClick={() => log.taskId && navigate(`/task/${log.taskId}`)}
+                      className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-2.5 py-2 text-left transition hover:border-[#C86D3B]/40 dark:border-stone-800 dark:bg-stone-800/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[11px] font-bold text-stone-800 dark:text-stone-200">
+                          {log.taskTitle}
+                        </span>
+                        {timeLabel && (
+                          <span className="shrink-0 text-[10px] text-stone-400">{timeLabel}</span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-stone-600 dark:text-stone-400">
+                        <span className="font-semibold text-stone-800 dark:text-stone-200">
+                          {log.user}
+                        </span>{' '}
+                        {log.message}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="py-2 text-center text-[11px] text-stone-400 dark:text-stone-500">
+                No logged activity on this day.
+              </p>
+            )}
+          </div>
+          </aside>
+        )}
+
+        {quickPeriod === 'last_week' && !selectedDateKey && (
+          <aside className="rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900">
+            <div className="flex items-start justify-between gap-2 border-b border-[#E7E5E0] pb-3 dark:border-stone-800">
+              <div>
+                <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">
+                  Last 7 Days Summary
+                </h2>
+                <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+                  Completed tasks & team activity in the past week
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuickPeriod(null)}
+                aria-label="Close last week summary"
+                className="rounded-lg p-1 text-stone-400 transition hover:bg-[#EFECE6] hover:text-stone-700 dark:hover:bg-stone-800 dark:hover:text-stone-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2 dark:border-stone-800 dark:bg-stone-800/40">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Completed
+                </p>
+                <p className="mt-0.5 text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                  {lastWeekSummary.completedTasks.length}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2 dark:border-stone-800 dark:bg-stone-800/40">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#C86D3B] dark:text-amber-400">
+                  Updates
+                </p>
+                <p className="mt-0.5 text-lg font-extrabold text-stone-900 dark:text-stone-100">
+                  {lastWeekSummary.recentLogs.length}
+                </p>
+              </div>
+            </div>
+
+            {lastWeekSummary.completedTasks.length > 0 && (
+              <div className="mt-4 space-y-1.5">
+                <p className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Completed This Week
+                </p>
+                {lastWeekSummary.completedTasks.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => navigate(`/task/${t.id}`)}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/50 px-2.5 py-2 text-left text-xs font-semibold text-stone-800 hover:bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-stone-100"
+                  >
+                    <span className="truncate">{t.title}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
+                      {formatTaskId(t.id)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-4 space-y-1.5">
+              <p className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                <Clock className="h-3.5 w-3.5 text-[#C86D3B]" />
+                Recent Activity
+              </p>
+              {lastWeekSummary.recentLogs.length > 0 ? (
+                <div className="max-h-64 space-y-1.5 overflow-y-auto pr-0.5">
+                  {lastWeekSummary.recentLogs.map((log) => {
+                    const dayLabel = log.time
+                      ? new Date(log.time).toLocaleDateString(undefined, {
+                          day: 'numeric',
+                          month: 'short',
+                        })
+                      : '';
+                    return (
+                      <button
+                        key={log.id}
+                        type="button"
+                        onClick={() => log.taskId && navigate(`/task/${log.taskId}`)}
+                        className="w-full rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-2.5 py-2 text-left transition hover:border-[#C86D3B]/40 dark:border-stone-800 dark:bg-stone-800/40"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-[11px] font-bold text-stone-800 dark:text-stone-200">
+                            {log.taskTitle}
+                          </span>
+                          {dayLabel && (
+                            <span className="shrink-0 text-[10px] text-stone-400">{dayLabel}</span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-stone-600 dark:text-stone-400">
+                          <span className="font-semibold text-stone-800 dark:text-stone-200">
+                            {log.user}
+                          </span>{' '}
+                          {log.message}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="py-4 text-center text-xs text-stone-400 dark:text-stone-500">
+                  No activity recorded in the last 7 days.
+                </p>
+              )}
+            </div>
           </aside>
         )}
       </div>
@@ -810,15 +911,6 @@ export default function CalendarView({
             <span key={key} className="inline-flex items-center gap-1.5">
               <span className={`h-2.5 w-2.5 rounded-full ${highlight.marker}`} />
               {highlight.label}
-            </span>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="font-semibold text-stone-700 dark:text-stone-300">Events:</span>
-          {EVENT_TYPES.map((evt) => (
-            <span key={evt.id} className="inline-flex items-center gap-1.5">
-              <span className={`h-2.5 w-2.5 rounded-full ${evt.dot}`} />
-              {evt.label}
             </span>
           ))}
         </div>

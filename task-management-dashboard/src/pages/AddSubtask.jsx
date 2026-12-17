@@ -1,6 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Plus, FolderOpen, Layers, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Plus, FolderOpen, Layers } from 'lucide-react';
 import {
   TASK_STATUSES,
   TASK_PRIORITIES,
@@ -10,6 +10,7 @@ import {
   CURRENT_USER_NAME,
   findTaskById,
 } from '../utils/taskHelpers';
+import CustomSelect from '../components/CustomSelect';
 
 /**
  * AddSubtask Page.
@@ -167,21 +168,17 @@ export default function AddSubtask({
               >
                 Status
               </label>
-              <div className="relative">
-                <select
-                  id="subtask-status"
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value)}
-                  className="w-full appearance-none pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-                >
-                  {TASK_STATUSES.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomSelect
+                id="subtask-status"
+                value={status}
+                onChange={setStatus}
+                options={TASK_STATUSES.map((s) => ({ value: s.id, label: s.label }))}
+                ariaLabel="Subtask status"
+                className="w-full"
+                buttonClassName="pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-[#C86D3B]/20"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3.5 h-4 w-4 text-stone-400"
+              />
             </div>
 
             {/* Priority */}
@@ -192,21 +189,17 @@ export default function AddSubtask({
               >
                 Priority
               </label>
-              <div className="relative">
-                <select
-                  id="subtask-priority"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value)}
-                  className="w-full appearance-none pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-                >
-                  {TASK_PRIORITIES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomSelect
+                id="subtask-priority"
+                value={priority}
+                onChange={setPriority}
+                options={TASK_PRIORITIES.map((p) => ({ value: p.id, label: p.label }))}
+                ariaLabel="Subtask priority"
+                className="w-full"
+                buttonClassName="pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-[#C86D3B]/20"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3.5 h-4 w-4 text-stone-400"
+              />
             </div>
 
             {/* Category */}
@@ -217,21 +210,21 @@ export default function AddSubtask({
               >
                 Category
               </label>
-              <div className="relative">
-                <select
-                  id="subtask-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full appearance-none pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-                >
-                  {TASK_CATEGORIES.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomSelect
+                id="subtask-category"
+                value={category}
+                onChange={setCategory}
+                options={TASK_CATEGORIES.map((c) => ({
+                  value: c.id,
+                  label: c.label,
+                  dotColor: c.dotColor,
+                }))}
+                ariaLabel="Subtask category"
+                className="w-full"
+                buttonClassName="pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-[#C86D3B]/20"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3.5 h-4 w-4 text-stone-400"
+              />
             </div>
 
             {/* Assignee */}
@@ -242,22 +235,23 @@ export default function AddSubtask({
               >
                 Assignee
               </label>
-              <div className="relative">
-                <select
-                  id="subtask-assignee"
-                  value={assignee}
-                  onChange={(e) => setAssignee(e.target.value)}
-                  className="w-full appearance-none pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 outline-none focus:ring-2 focus:ring-[#C86D3B]/20 cursor-pointer"
-                >
-                  <option value="">Unassigned</option>
-                  {(teamMembers || []).map((m) => (
-                    <option key={m.id} value={m.name}>
-                      {getAssigneeLabel(m.name, currentUserName)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-stone-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomSelect
+                id="subtask-assignee"
+                value={assignee}
+                onChange={setAssignee}
+                options={[
+                  { value: '', label: 'Unassigned' },
+                  ...(teamMembers || []).map((m) => ({
+                    value: m.name,
+                    label: getAssigneeLabel(m.name, currentUserName),
+                  })),
+                ]}
+                ariaLabel="Subtask assignee"
+                className="w-full"
+                buttonClassName="pl-3.5 pr-10 py-2 text-sm rounded-xl bg-[#FAF8F4] dark:bg-stone-800 border border-[#E7E5E0] dark:border-stone-700 text-stone-800 dark:text-stone-100 focus:ring-2 focus:ring-[#C86D3B]/20"
+                menuClassName="left-0 w-full"
+                chevronClassName="right-3.5 h-4 w-4 text-stone-400"
+              />
             </div>
           </div>
 
