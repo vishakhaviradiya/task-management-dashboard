@@ -24,9 +24,9 @@ const toDateKey = (date) => {
 function ChartCard({ title, description, children, className = '' }) {
   return (
     <section
-      className={`rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 ${className}`}
+      className={`rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md hover:shadow-indigo-100/70 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 ${className}`}
     >
-      <div className="mb-5">
+      <div className="mb-3.5">
         <h2 className="text-sm font-bold text-stone-900 dark:text-stone-100">{title}</h2>
         <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">{description}</p>
       </div>
@@ -37,7 +37,7 @@ function ChartCard({ title, description, children, className = '' }) {
 
 function MetricCard({ label, value, caption, icon: Icon, iconClass }) {
   return (
-    <article className="group rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-indigo-300 hover:shadow-lg hover:shadow-indigo-100/70 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30 sm:p-5">
+    <article className="group rounded-2xl border border-stone-200/80 bg-[#FFFDF9] p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md hover:shadow-indigo-100/70 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-indigo-600/50 dark:hover:shadow-indigo-950/30">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-stone-500 dark:text-stone-400">{label}</p>
@@ -169,18 +169,20 @@ export default function Analytics({ tasks = [] }) {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <div className="mx-auto max-w-7xl space-y-4">
+      <header className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#C86D3B] dark:text-amber-400">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#C86D3B] dark:text-amber-400">
             Workspace insights
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
-            Analytics
-          </h1>
-          <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-            A live overview of task progress, priorities, and deadlines.
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="text-xl font-extrabold tracking-tight text-stone-900 dark:text-stone-100">
+              Analytics
+            </h1>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              A live overview of task progress, priorities, and deadlines.
+            </p>
+          </div>
         </div>
       </header>
 
@@ -215,10 +217,10 @@ export default function Analytics({ tasks = [] }) {
         />
       </section>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
         <ChartCard title="Tasks by status" description="How work is distributed across the board.">
-          <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-center sm:gap-10">
-            <div className="relative h-40 w-40 shrink-0">
+          <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center sm:gap-5">
+            <div className="relative h-32 w-32 shrink-0">
               <svg
                 viewBox="0 0 100 100"
                 className="h-full w-full -rotate-90"
@@ -281,7 +283,7 @@ export default function Analytics({ tasks = [] }) {
         </ChartCard>
 
         <ChartCard title="Tasks by priority" description="Identify where high-priority work is concentrated.">
-          <div className="space-y-5 pt-1">
+          <div className="space-y-3 pt-0.5">
             {TASK_PRIORITIES.slice().reverse().map((priority) => {
               const count = analytics.countsByPriority[priority.id] || 0;
               const percentage = analytics.total ? (count / analytics.total) * 100 : 0;
@@ -314,15 +316,14 @@ export default function Analytics({ tasks = [] }) {
         <ChartCard
           title="Tasks by category"
           description="Compare the number of tasks in each project area."
-          className="xl:col-span-2"
         >
-          <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2">
+          <div className="space-y-2.5">
             {TASK_CATEGORIES.map((category) => {
               const count = analytics.countsByCategory[category.id] || 0;
               const percentage = (count / maxCategoryCount) * 100;
               return (
                 <div key={category.id}>
-                  <div className="mb-2 flex items-center justify-between text-xs">
+                  <div className="mb-1 flex items-center justify-between text-xs">
                     <span className="flex items-center gap-2 font-semibold text-stone-700 dark:text-stone-300">
                       <span className={`h-2 w-2 rounded-full ${category.dotColor}`} />
                       {category.label}
@@ -347,12 +348,12 @@ export default function Analytics({ tasks = [] }) {
       </div>
 
       {/* Time Tracking & Member Workload (Azure DevOps style) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         <ChartCard
           title="Time Tracking (Hours)"
           description="Estimated vs completed vs remaining effort across this project."
         >
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 dark:border-stone-800 dark:bg-stone-950/60">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">

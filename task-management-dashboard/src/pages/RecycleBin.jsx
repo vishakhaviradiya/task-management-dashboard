@@ -5,6 +5,7 @@ import ConfirmModal from '../components/ConfirmModal';
 
 export default function RecycleBin({
   deletedTasks = [],
+  isAdmin = false,
   onRestoreTask,
   onPermanentlyDeleteTask,
   onEmptyRecycleBin,
@@ -13,6 +14,7 @@ export default function RecycleBin({
   const [isEmptyModalOpen, setIsEmptyModalOpen] = useState(false);
 
   const handleConfirmSingleDelete = () => {
+    if (!isAdmin) return;
     if (taskToDelete && onPermanentlyDeleteTask) {
       onPermanentlyDeleteTask(taskToDelete.id);
       setTaskToDelete(null);
@@ -20,6 +22,7 @@ export default function RecycleBin({
   };
 
   const handleConfirmEmpty = () => {
+    if (!isAdmin) return;
     if (onEmptyRecycleBin) {
       onEmptyRecycleBin();
       setIsEmptyModalOpen(false);
@@ -34,7 +37,9 @@ export default function RecycleBin({
             Recycle Bin
           </h1>
           <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-            Deleted tasks stay here until you restore them or permanently delete them.
+            {isAdmin
+              ? 'Deleted tasks stay here until you restore them or permanently delete them.'
+              : 'Deleted tasks stay here until you restore them (only Admins can permanently delete tasks).'}
           </p>
         </div>
 
@@ -43,7 +48,7 @@ export default function RecycleBin({
             {deletedTasks.length} {deletedTasks.length === 1 ? 'task' : 'tasks'}
           </span>
 
-          {deletedTasks.length > 0 && (
+          {isAdmin && deletedTasks.length > 0 && onEmptyRecycleBin && (
             <button
               type="button"
               onClick={() => setIsEmptyModalOpen(true)}
@@ -118,15 +123,17 @@ export default function RecycleBin({
                     Restore Task
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setTaskToDelete(task)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 transition hover:bg-rose-100 dark:hover:bg-rose-900/60"
-                    title="Permanently delete this task"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                    Delete Permanently
-                  </button>
+                  {isAdmin && onPermanentlyDeleteTask && (
+                    <button
+                      type="button"
+                      onClick={() => setTaskToDelete(task)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/40 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400 transition hover:bg-rose-100 dark:hover:bg-rose-900/60"
+                      title="Permanently delete this task"
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                      Delete Permanently
+                    </button>
+                  )}
                 </div>
               </div>
             );

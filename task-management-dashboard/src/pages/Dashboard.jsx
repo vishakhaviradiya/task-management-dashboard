@@ -53,7 +53,7 @@ export default function Dashboard({
   // Filter & Sort states
   const setStatusFilter = onStatusChange;       
   const setPriorityFilter = onPriorityChange;   
-  const [sortBy, setSortBy] = useState('due_date_asc');
+  const [sortBy, setSortBy] = useState('smart_start');
 
   // Table view column sorting state (null = natural order without forced due date sorting)
   const [tableSort, setTableSort] = useState({ column: null, direction: 'asc' });
@@ -268,6 +268,18 @@ export default function Dashboard({
     } else {
       // In Board View: sort according to the Board sortBy dropdown
       result.sort((a, b) => {
+        if (sortBy === 'smart_start') {
+          const dateA = a.dueDate ? new Date(a.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+          const dateB = b.dueDate ? new Date(b.dueDate).getTime() : Number.MAX_SAFE_INTEGER;
+          if (dateA !== dateB) return dateA - dateB;
+
+          const remA = Math.max(0, (Number(a.estimated_hours) || 0) - (Number(a.completed_hours) || 0));
+          const remB = Math.max(0, (Number(b.estimated_hours) || 0) - (Number(b.completed_hours) || 0));
+          if (remA !== remB) return remB - remA;
+
+          const order = { high: 3, medium: 2, low: 1 };
+          return (order[b.priority] || 0) - (order[a.priority] || 0);
+        }
         if (sortBy === 'due_date_asc') return new Date(a.dueDate) - new Date(b.dueDate);
         if (sortBy === 'due_date_desc') return new Date(b.dueDate) - new Date(a.dueDate);
         if (sortBy === 'priority') {

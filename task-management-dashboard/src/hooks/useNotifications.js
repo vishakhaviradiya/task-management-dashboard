@@ -226,6 +226,28 @@ export function useNotifications(userId = null) {
     [userId, showNotification]
   );
 
+  const removeNotificationsByIds = useCallback(
+    (ids = []) => {
+      if (!Array.isArray(ids) || ids.length === 0) return;
+      const idSet = new Set(ids);
+      setNotifications((prev) => (prev || []).filter((n) => !idSet.has(n.id)));
+      ids.forEach((id) => knownNotificationIds.current.delete(id));
+      if (userId) {
+        supabase
+          .from('notifications')
+          .delete()
+          .eq('user_id', userId)
+          .in('id', ids)
+          .then(({ error }) => {
+            if (error) {
+              console.warn('Supabase bulk delete notifications skipped:', error.message);
+            }
+          });
+      }
+    },
+    [userId]
+  );
+
   return {
     notifications,
     isLoaded,
@@ -236,6 +258,7 @@ export function useNotifications(userId = null) {
     clearNotifications,
     markAllRead,
     removeNotification,
+    removeNotificationsByIds,
   };
 }
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -152,6 +152,7 @@ export default function TaskDetails({
 }) {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Find task flexibly by full id ('task-1') or short index ('1')
   const task = findTaskById(tasks, id);
@@ -171,7 +172,23 @@ export default function TaskDetails({
   const [logHoursInput, setLogHoursInput] = useState('');
   const [draggedSubtaskId, setDraggedSubtaskId] = useState(null);
   const [dragOverSubtaskColumn, setDragOverSubtaskColumn] = useState(null);
+  const [activeHighlight, setActiveHighlight] = useState(null);
   const datePickerRef = useRef(null);
+
+  useEffect(() => {
+    const section = location.state?.highlightSection;
+    const notice = location.state?.highlightNotice;
+    if (!section) return undefined;
+
+    if (section === 'comments') {
+      setActiveTab('comments');
+    } else {
+      setActiveTab('details');
+    }
+    setActiveHighlight({ section, notice });
+    const timer = setTimeout(() => setActiveHighlight(null), 8000);
+    return () => clearTimeout(timer);
+  }, [location.state?.highlightSection, location.state?.highlightNotice, location.state?.highlightAt]);
 
   useEffect(() => {
     if (task) {
@@ -279,7 +296,7 @@ export default function TaskDetails({
   };
 
   return (
-    <div className={`max-w-4xl mx-auto space-y-3 ${isDatePickerOpen ? 'pb-72' : 'pb-6'}`}>
+    <div className={`max-w-7xl mx-auto space-y-3 ${isDatePickerOpen ? 'pb-72' : 'pb-2'}`}>
       {/* Navigation Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
@@ -325,10 +342,31 @@ export default function TaskDetails({
         </div>
       </div>
 
+      {/* Notification Highlight Banner */}
+      {activeHighlight?.notice && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#C86D3B]/40 bg-amber-50/90 px-4 py-2.5 text-xs font-semibold text-[#9E4F24] shadow-xs dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300">
+          <span>{activeHighlight.notice}</span>
+          <button
+            type="button"
+            onClick={() => setActiveHighlight(null)}
+            aria-label="Dismiss highlight"
+            className="rounded-lg p-1 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Main Task Card */}
       <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
         {/* Meta selectors & status */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#E7E5E0] dark:border-stone-800">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#E7E5E0] dark:border-stone-800 rounded-xl transition-all ${
+            activeHighlight?.section === 'status'
+              ? 'ring-2 ring-[#C86D3B] bg-amber-50/40 px-2.5 pt-2 dark:bg-amber-950/20'
+              : ''
+          }`}
+        >
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Task ID */}
             <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-stone-700">
@@ -463,7 +501,11 @@ export default function TaskDetails({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Enter task title..."
-              className="w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B]"
+              className={`w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl border text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] transition-all ${
+                activeHighlight?.section === 'title'
+                  ? 'bg-amber-100/80 border-[#C86D3B] ring-2 ring-[#C86D3B] animate-pulse dark:bg-amber-950/50 dark:border-amber-500'
+                  : 'bg-slate-50/70 dark:bg-stone-800/40 border-[#E7E5E0] dark:border-stone-700'
+              }`}
             />
           </div>
 
@@ -562,29 +604,41 @@ export default function TaskDetails({
           </div>
 
           {activeTab === 'details' && (
-            <div className="space-y-3.5">
-              {/* Description Section */}
-              <div>
-                <label
-                  htmlFor="task-description-input"
-                  className="text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 block mb-1"
-                >
-                  Description
-                </label>
-                <textarea
-                  id="task-description-input"
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Write detailed description or notes for this task..."
-                  className="w-full px-3.5 py-2 text-sm rounded-2xl bg-slate-50/70 dark:bg-stone-800/40 border border-[#E7E5E0] dark:border-stone-700 text-stone-700 dark:text-stone-200 leading-relaxed placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] resize-none"
-                />
-              </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              {/* Left Column: Description + Due Date & Tags */}
+              <div className="lg:col-span-7 space-y-3">
+                {/* Description Section */}
+                <div>
+                  <label
+                    htmlFor="task-description-input"
+                    className="text-[11px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500 block mb-1"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id="task-description-input"
+                    rows={3}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Write detailed description or notes for this task..."
+                    className={`w-full px-3.5 py-2 text-sm rounded-2xl border text-stone-700 dark:text-stone-200 leading-relaxed placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] resize-none transition-all ${
+                      activeHighlight?.section === 'description'
+                        ? 'bg-amber-100/80 border-[#C86D3B] ring-2 ring-[#C86D3B] animate-pulse dark:bg-amber-950/50 dark:border-amber-500'
+                        : 'bg-slate-50/70 dark:bg-stone-800/40 border-[#E7E5E0] dark:border-stone-700'
+                    }`}
+                  />
+                </div>
 
-              {/* Attributes Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E7E5E0] dark:border-stone-800">
+                {/* Attributes Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E7E5E0] dark:border-stone-800">
                 {/* Due Date (opens directly below button) */}
-                <div className="p-3 rounded-2xl bg-[#FAF8F4] dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60">
+                <div
+                  className={`p-3 rounded-2xl bg-[#FAF8F4] dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60 transition-all ${
+                    activeHighlight?.section === 'duedate'
+                      ? 'ring-2 ring-rose-500 animate-pulse bg-rose-50/50 dark:bg-rose-950/30'
+                      : ''
+                  }`}
+                >
                   <label
                     htmlFor="task-duedate-input"
                     className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 block"
@@ -725,7 +779,13 @@ export default function TaskDetails({
                 </div>
 
                 {/* Tags */}
-                <div className="p-3 rounded-2xl bg-slate-50/60 dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60">
+                <div
+                  className={`p-3 rounded-2xl bg-slate-50/60 dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60 transition-all ${
+                    activeHighlight?.section === 'tags'
+                      ? 'ring-2 ring-[#C86D3B] animate-pulse bg-amber-50/50 dark:bg-amber-950/30'
+                      : ''
+                  }`}
+                >
                   <label
                     htmlFor="task-tags-input"
                     className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 block"
@@ -755,8 +815,10 @@ export default function TaskDetails({
                   )}
                 </div>
               </div>
+              </div>
 
-              {/* Effort / Time Tracking (Azure DevOps style) */}
+              {/* Right Column: Effort / Time Tracking (Azure DevOps style) */}
+              <div className="lg:col-span-5 lg:mt-[21px]">
               {(() => {
                 const estimated = Number(task.estimated_hours) || 0;
                 const completed = Number(task.completed_hours) || 0;
@@ -776,7 +838,13 @@ export default function TaskDetails({
                 };
 
                 return (
-                  <div className="rounded-2xl border border-[#E7E5E0] bg-[#FAF8F4] p-4 space-y-3 dark:border-stone-800 dark:bg-stone-950/60">
+                  <div
+                    className={`rounded-2xl border border-[#E7E5E0] bg-[#FAF8F4] p-4 space-y-3 dark:border-stone-800 dark:bg-stone-950/60 transition-all ${
+                      activeHighlight?.section === 'hours'
+                        ? 'ring-2 ring-[#C86D3B] animate-pulse'
+                        : ''
+                    }`}
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5 text-[#C86D3B]" />
@@ -861,6 +929,7 @@ export default function TaskDetails({
                   </div>
                 );
               })()}
+              </div>
             </div>
           )}
         </form>
@@ -1104,7 +1173,14 @@ export default function TaskDetails({
 
         {/* Comments / Discussion Tab */}
         {activeTab === 'comments' && (
-          <CommentsSection
+          <div
+            className={`rounded-2xl transition-all ${
+              activeHighlight?.section === 'comments'
+                ? 'ring-2 ring-[#C86D3B] p-2 bg-amber-50/30 dark:bg-amber-950/20'
+                : ''
+            }`}
+          >
+            <CommentsSection
             comments={task.comments || []}
             teamMembers={teamMembers}
             currentUserName={currentUserName}
@@ -1133,6 +1209,7 @@ export default function TaskDetails({
             placeholder="Write a comment or note about this task..."
             emptyMessage="No comments yet. Start a discussion or leave a note above!"
           />
+          </div>
         )}
 
         {/* Attachments Tab */}

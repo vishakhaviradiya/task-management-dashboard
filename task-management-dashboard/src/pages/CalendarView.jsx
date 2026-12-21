@@ -73,6 +73,19 @@ const getDueHighlight = (task, todayKey) => {
   return null;
 };
 
+const getTaskEffortMeta = (task) => {
+  const estimated = Number(task?.estimated_hours) || 0;
+  const completed = Number(task?.completed_hours) || 0;
+  const remaining = Math.max(0, Math.round((estimated - completed) * 100) / 100);
+  const isLocked = task?.status === 'done';
+
+  const isStartEarly = !isLocked && remaining >= 5;
+  const isPlanNext = !isLocked && remaining > 2 && remaining < 5;
+  const isQuickTask = !isLocked && remaining > 0 && remaining <= 2;
+
+  return { estimated, remaining, isLocked, isStartEarly, isPlanNext, isQuickTask };
+};
+
 export default function CalendarView({
   tasks = [],
   activityLogs = [],
@@ -126,11 +139,23 @@ export default function CalendarView({
 
   const tasksByDate = useMemo(() => {
     const result = new Map();
+    const priorityRank = { high: 3, medium: 2, low: 1 };
     filteredTasks.forEach((task) => {
       if (!task.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(task.dueDate)) return;
       const dateTasks = result.get(task.dueDate) || [];
       dateTasks.push(task);
       result.set(task.dueDate, dateTasks);
+    });
+    result.forEach((list) => {
+      list.sort((a, b) => {
+        if ((a.status === 'done') !== (b.status === 'done')) {
+          return a.status === 'done' ? 1 : -1;
+        }
+        const remA = Math.max(0, (Number(a.estimated_hours) || 0) - (Number(a.completed_hours) || 0));
+        const remB = Math.max(0, (Number(b.estimated_hours) || 0) - (Number(b.completed_hours) || 0));
+        if (remA !== remB) return remB - remA;
+        return (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0);
+      });
     });
     return result;
   }, [filteredTasks]);
@@ -542,6 +567,7 @@ export default function CalendarView({
                       <div className="space-y-1">
                         {dateTasks.slice(0, 3).map((task) => {
                           const dueHighlight = getDueHighlight(task, todayKey);
+                          const effort = getTaskEffortMeta(task);
                           const isBeingDragged = draggedTaskId === task.id || String(draggedTaskId) === String(task.id);
                           return (
                             <button
@@ -578,7 +604,20 @@ export default function CalendarView({
                                   className={`h-1.5 w-1.5 shrink-0 rounded-full ${dueHighlight.marker}`}
                                 />
                               )}
-                              <span className="truncate">{task.title}</span>
+                              <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                              {effort.estimated > 0 && !effort.isLocked && (
+                                <span
+                                  className={`shrink-0 rounded px-1 py-0.2 text-[9px] font-bold ${
+                                    effort.isStartEarly
+                                      ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
+                                      : effort.isQuickTask
+                                        ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300'
+                                        : 'bg-amber-100 text-[#9E4F24] dark:bg-amber-950/70 dark:text-amber-300'
+                                  }`}
+                                >
+                                  {effort.remaining}h
+                                </span>
+                              )}
                             </button>
                           );
                         })}
@@ -693,13 +732,40 @@ export default function CalendarView({
                     <p className="text-xs font-semibold text-stone-800 dark:text-stone-100">
                       {task.title}
                     </p>
-                    {status && (
-                      <span
-                        className={`mt-2 inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${status.color}`}
-                      >
-                        {status.label}
-                      </span>
-                    )}
+                    {(() => {
+                      const effort = getTaskEffortMeta(task);
+                      return (
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
+                          {status && (
+                            <span
+                              className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${status.color}`}
+                            >
+                              {status.label}
+                            </span>
+                          )}
+                          {effort.estimated > 0 && !effort.isLocked && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap ${
+                                effort.isStartEarly
+                                  ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300'
+                                  : effort.isQuickTask
+                                    ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300'
+                                    : 'border-amber-200 bg-amber-50 text-[#9E4F24] dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300'
+                              }`}
+                            >
+                              <Clock className="h-2.5 w-2.5" />
+                              {effort.isStartEarly
+                                ? `${effort.remaining}h · Start Early`
+                                : effort.isPlanNext
+                                  ? `${effort.remaining}h · Plan Next`
+                                  : effort.isQuickTask
+                                    ? `${effort.remaining}h · Quick`
+                                    : `${effort.remaining}h left`}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </button>
                 );
               })}

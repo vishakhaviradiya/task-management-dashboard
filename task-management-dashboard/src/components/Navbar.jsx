@@ -40,6 +40,7 @@ export default function Navbar({
   onClearNotifications,
   onMarkAllNotificationsRead,
   onRemoveNotification,
+  onNotificationClick,
   user,
   onUpdateAvatar,
   onLogout,
@@ -256,7 +257,20 @@ export default function Navbar({
                     notifications.map((item) => (
                       <div
                         key={item.id}
-                        className={`p-3.5 flex items-start gap-3 transition hover:bg-slate-50/70 dark:hover:bg-stone-800/40 ${!item.read ? 'bg-[#EFECE6]/30 dark:bg-amber-950/20' : ''
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          onNotificationClick?.(item);
+                          setShowNotifications(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onNotificationClick?.(item);
+                            setShowNotifications(false);
+                          }
+                        }}
+                        className={`p-3.5 flex items-start gap-3 transition cursor-pointer hover:bg-[#EFECE6]/60 dark:hover:bg-stone-800/60 ${!item.read ? 'bg-[#EFECE6]/30 dark:bg-amber-950/20' : ''
                           }`}
                       >
                         {getIcon(item.type)}
@@ -275,7 +289,11 @@ export default function Navbar({
                         </div>
                         {onRemoveNotification && (
                           <button
-                            onClick={() => onRemoveNotification(item.id)}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveNotification(item.id);
+                            }}
                             className="text-stone-300 hover:text-stone-500 dark:hover:text-stone-300 p-0.5 rounded transition"
                             title="Dismiss"
                           >

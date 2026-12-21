@@ -246,9 +246,10 @@ export default function FilterBar({
               value={sortBy}
               onChange={onSortChange}
               ariaLabel="Sort tasks"
-              widthClass="w-[150px]"
+              widthClass="w-[175px]"
               highlight={false}
               options={[
+                { value: 'smart_start', label: 'Start First (Deadline + Hrs)' },
                 { value: 'due_date_asc', label: 'Due Date (Earliest first)' },
                 { value: 'due_date_desc', label: 'Due Date (Latest first)' },
                 { value: 'priority', label: 'Priority (High to Low)' },

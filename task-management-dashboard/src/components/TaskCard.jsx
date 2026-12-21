@@ -345,6 +345,10 @@ export default function TaskCard({
             ? Math.round((completed - estimated) * 100) / 100
             : 0;
 
+        const isStartEarly = !isLocked && remaining >= 5;
+        const isPlanNext = !isLocked && remaining > 2 && remaining < 5;
+        const isQuickTask = !isLocked && remaining > 0 && remaining <= 2;
+
         if (!onMoveStatus && estimated <= 0) return null;
 
         return (
@@ -352,16 +356,26 @@ export default function TaskCard({
             {estimated > 0 && (
               <span
                 title={`Estimated: ${estimated}h · Completed: ${completed}h · Remaining: ${remaining}h`}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
-                  overBy > 0
+                className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap ${
+                  overBy > 0 || isStartEarly
                     ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/50 dark:text-rose-300'
                     : remaining === 0
                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300'
+                    : isQuickTask
+                    ? 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-300'
                     : 'border-amber-200 bg-amber-50 text-[#9E4F24] dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300'
                 }`}
               >
                 <Clock className="h-3 w-3" />
-                {overBy > 0 ? `Over ${overBy}h` : `${remaining}h left`}
+                {overBy > 0
+                  ? `Over ${overBy}h`
+                  : isStartEarly
+                    ? `${remaining}h · Start Early`
+                    : isPlanNext
+                      ? `${remaining}h · Plan Next`
+                      : isQuickTask
+                        ? `${remaining}h · Quick`
+                        : `${remaining}h left`}
               </span>
             )}
 

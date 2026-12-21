@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Trash2,
@@ -42,6 +42,7 @@ export default function SubtaskDetails({
 }) {
   const { taskId, subtaskId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const task = findTaskById(tasks, taskId);
   const subtask = task?.subtasks?.find(
@@ -53,6 +54,19 @@ export default function SubtaskDetails({
   const [isSavedNotice, setIsSavedNotice] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('details');
+  const [highlightNotice, setHighlightNotice] = useState('');
+
+  useEffect(() => {
+    const section = location.state?.highlightSection;
+    const notice = location.state?.highlightNotice;
+    if (!section) return undefined;
+    if (section === 'comments') {
+      setActiveTab('comments');
+    }
+    setHighlightNotice(notice || '');
+    const timer = setTimeout(() => setHighlightNotice(''), 5000);
+    return () => clearTimeout(timer);
+  }, [location.state?.highlightSection, location.state?.highlightNotice, location.state?.highlightAt]);
 
   useEffect(() => {
     if (subtask) {
@@ -169,6 +183,13 @@ export default function SubtaskDetails({
           </button>
         </div>
       </div>
+
+      {/* Notification Highlight Banner */}
+      {highlightNotice && (
+        <div className="rounded-2xl border border-[#C86D3B]/40 bg-amber-50/90 px-4 py-2.5 text-xs font-semibold text-[#9E4F24] shadow-xs dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300">
+          {highlightNotice}
+        </div>
+      )}
 
       {/* Main Subtask Card */}
       <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">

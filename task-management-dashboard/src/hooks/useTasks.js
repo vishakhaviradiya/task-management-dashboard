@@ -63,6 +63,11 @@ const normalizeLogFromDb = (row) => ({
   user: row.actor_name || row.user || CURRENT_USER_NAME,
 });
 
+const getIncompleteSubtaskCount = (task) =>
+  Array.isArray(task?.subtasks)
+    ? task.subtasks.filter((st) => (st.status || (st.completed ? 'done' : 'todo')) !== 'done').length
+    : 0;
+
 /**
  * Custom hook for Task Management operations backed by Supabase `public.tasks` and `public.activity_logs`.
  */
@@ -87,23 +92,27 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     setActivityLogs((prev) => [newLog, ...(prev || [])]);
 
     if (userId) {
+      const baseRow = {
+        id: newLog.id,
+        user_id: userId,
+        type: newLog.type,
+        task_title: newLog.taskTitle,
+        message: newLog.message,
+        actor_name: newLog.user,
+        created_at: newLog.time,
+      };
       supabase
         .from('activity_logs')
-        .insert([
-          {
-            id: newLog.id,
-            user_id: userId,
-            task_id: newLog.taskId,
-            type: newLog.type,
-            task_title: newLog.taskTitle,
-            message: newLog.message,
-            actor_name: newLog.user,
-            created_at: newLog.time,
-          },
-        ])
-        .then(({ error }) => {
+        .insert([{ ...baseRow, task_id: newLog.taskId }])
+        .then(async ({ error }) => {
           if (error) {
-            console.warn('Supabase activity log insert skipped:', error.message);
+            // Retry without task_id in case public.activity_logs does not have task_id column yet
+            const { error: retryError } = await supabase
+              .from('activity_logs')
+              .insert([baseRow]);
+            if (retryError) {
+              console.warn('Supabase activity log insert skipped:', retryError.message);
+            }
           }
         });
     }
@@ -345,6 +354,18 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     );
     if (changedKeys.length === 0) return;
 
+    if (updatedData.status === 'done' && target.status !== 'done') {
+      const pendingSubtasks = getIncompleteSubtaskCount(target);
+      if (pendingSubtasks > 0) {
+        onNotify?.(
+          'error',
+          'Subtasks Pending',
+          `Complete all ${pendingSubtasks} remaining subtask${pendingSubtasks === 1 ? '' : 's'} before marking "${target.title}" as Done.`
+        );
+        return;
+      }
+    }
+
     const updatedTitle = updatedData.title || target.title;
     const updatedAt = new Date().toISOString();
     const nextPatch = { ...updatedData, updatedAt };
@@ -401,7 +422,24 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     }
 
     if (onNotify) {
-      onNotify('info', 'Task Updated', `"${updatedTitle}" details have been saved.`);
+      const updatedFieldLabel = changedKeys.includes('title')
+        ? 'title'
+        : changedKeys.includes('description')
+          ? 'description'
+          : changedKeys.includes('dueDate')
+            ? 'due date'
+            : changedKeys.includes('tags')
+              ? 'tags'
+              : changedKeys.includes('estimated_hours')
+                ? 'estimated hours'
+                : changedKeys.includes('assignees')
+                  ? 'assignee'
+                  : changedKeys.includes('priority')
+                    ? 'priority'
+                    : changedKeys.includes('status')
+                      ? 'status'
+                      : 'details';
+      onNotify('info', 'Task Updated', `"${updatedTitle}" ${updatedFieldLabel} has been saved.`);
     }
   }, [tasks, persistTaskUpdate, onNotify, logActivity]);
 
@@ -553,6 +591,18 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     const target = (tasks || []).find((task) => task.id === id);
     if (!target || target.status === newStatus) return;
 
+    if (newStatus === 'done') {
+      const pendingSubtasks = getIncompleteSubtaskCount(target);
+      if (pendingSubtasks > 0) {
+        onNotify?.(
+          'error',
+          'Subtasks Pending',
+          `Complete all ${pendingSubtasks} remaining subtask${pendingSubtasks === 1 ? '' : 's'} before marking "${target.title}" as Done.`
+        );
+        return;
+      }
+    }
+
     const movedTaskTitle = target.title;
     const updatedAt = new Date().toISOString();
     setTasks((prevTasks) =>
@@ -577,10 +627,24 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
   // Bulk Move Status for multiple tasks at once
   const moveMultipleTasksStatus = useCallback((ids, newStatus) => {
     if (!Array.isArray(ids) || ids.length === 0) return;
-    const tasksToMove = (tasks || []).filter(
+    const candidates = (tasks || []).filter(
       (task) => ids.includes(task.id) && task.status !== newStatus
     );
-    if (tasksToMove.length === 0) return;
+    if (candidates.length === 0) return;
+
+    let tasksToMove = candidates;
+    if (newStatus === 'done') {
+      const blocked = candidates.filter((t) => getIncompleteSubtaskCount(t) > 0);
+      tasksToMove = candidates.filter((t) => getIncompleteSubtaskCount(t) === 0);
+      if (blocked.length > 0) {
+        onNotify?.(
+          'error',
+          'Subtasks Pending',
+          `${blocked.length} task${blocked.length > 1 ? 's have' : ' has'} incomplete subtasks and cannot be marked as Done yet.`
+        );
+      }
+      if (tasksToMove.length === 0) return;
+    }
 
     const taskIdsToMove = new Set(tasksToMove.map((task) => task.id));
     const count = tasksToMove.length;

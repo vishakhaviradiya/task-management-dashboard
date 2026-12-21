@@ -158,6 +158,7 @@ export default function App() {
     clearNotifications: handleClearNotifications,
     markAllRead: handleMarkAllRead,
     removeNotification: handleRemoveNotification,
+    removeNotificationsByIds,
   } = useNotifications(authSession?.user?.id);
 
   // Tasks Management custom hook (synced with Supabase public.tasks)
@@ -197,12 +198,14 @@ export default function App() {
   useEffect(() => {
     if (!authSession?.user?.id || isTasksLoading || !areNotificationsLoaded) return;
 
+    const validReminderIds = new Set();
     tasks.forEach((task) => {
       if (task.status === 'done') return;
       const reminder = getTaskReminder(task.dueDate);
       if (!reminder) return;
 
       const reminderId = `reminder-${authSession.user.id}-${task.id}-${task.dueDate}-${reminder.key}`;
+      validReminderIds.add(reminderId);
       showNotification(
         reminder.key === 'overdue' ? 'error' : 'info',
         reminder.title,
@@ -210,7 +213,22 @@ export default function App() {
         reminderId
       );
     });
-  }, [authSession?.user?.id, tasks, isTasksLoading, areNotificationsLoaded, showNotification]);
+
+    const staleReminderIds = (notifications || [])
+      .filter((n) => String(n.id || '').startsWith('reminder-') && !validReminderIds.has(n.id))
+      .map((n) => n.id);
+    if (staleReminderIds.length > 0) {
+      removeNotificationsByIds(staleReminderIds);
+    }
+  }, [
+    authSession?.user?.id,
+    tasks,
+    notifications,
+    isTasksLoading,
+    areNotificationsLoaded,
+    showNotification,
+    removeNotificationsByIds,
+  ]);
 
   const {
     projects,
@@ -300,7 +318,12 @@ export default function App() {
       ) || null
     : null;
   const routeTaskProjectId = routeTask?.project_id || null;
-  const sidebarProjectId = activeProjectId || routeTaskProjectId;
+  const canAccessRouteTask =
+    !routeTask ||
+    isAdmin ||
+    !routeTaskProjectId ||
+    accessibleProjects.some((p) => p.id === routeTaskProjectId);
+  const sidebarProjectId = activeProjectId || (canAccessRouteTask ? routeTaskProjectId : null);
   const sidebarProject = sidebarProjectId
     ? accessibleProjects.find((p) => p.id === sidebarProjectId) || null
     : null;
@@ -392,7 +415,105 @@ const [priorityFilter, setPriorityFilter] = useState('all');
     }
   }, [deletingTask, deleteTask]);
 
-  // ⌨️ Keyboard Shortcuts — Escape (close modals) & N (new task)
+  const handleNotificationClick = useCallback(
+    (item) => {
+      if (!item) return;
+
+      const titleLower = String(item.title || '').toLowerCase();
+      const msgStr = String(item.message || '');
+      const msgLower = msgStr.toLowerCase();
+
+      const highlightSection = titleLower.includes('mention')
+        ? 'comments'
+        : msgLower.includes('title') || titleLower.includes('title')
+          ? 'title'
+          : msgLower.includes('description')
+            ? 'description'
+            : msgLower.includes('tags')
+              ? 'tags'
+              : titleLower.includes('overdue') || titleLower.includes('due') || msgLower.includes('due date')
+                ? 'duedate'
+                : titleLower.includes('hours') || msgLower.includes('estimated hours')
+                  ? 'hours'
+                  : 'status';
+
+      const navState = {
+        state: {
+          highlightSection,
+          highlightNotice: item.title ? `${item.title}: ${msgStr}` : msgStr,
+          highlightAt: Date.now(),
+        },
+      };
+
+      if (item.link) {
+        navigate(item.link, navState);
+        return;
+      }
+
+      const idStr = String(item.id || '');
+      const reminderMatch = idStr.match(/(task-[a-zA-Z0-9-]+)/);
+      if (reminderMatch) {
+        const matchedTask = tasks.find((t) => t.id === reminderMatch[1]);
+        if (matchedTask) {
+          navigate(`/task/${matchedTask.id}`, navState);
+          return;
+        }
+      }
+
+      if (msgLower.includes('recycle bin') && !titleLower.includes('restored')) {
+        navigate(activeProjectId ? `/project/${activeProjectId}/recycle-bin` : '/recycle-bin');
+        return;
+      }
+
+      const quotedMatch = msgStr.match(/[“"]([^”"]+)[”"]/);
+      if (quotedMatch) {
+        const quoted = quotedMatch[1].trim();
+        if (quoted.includes(' / ')) {
+          const [tTitle, sTitle] = quoted.split(' / ').map((s) => s.trim().toLowerCase());
+          const matchedTask = tasks.find(
+            (t) => String(t.title || '').trim().toLowerCase() === tTitle
+          );
+          const matchedSub = matchedTask?.subtasks?.find(
+            (st) => String(st.title || '').trim().toLowerCase() === sTitle
+          );
+          if (matchedTask && matchedSub) {
+            navigate(`/task/${matchedTask.id}/subtask/${matchedSub.id}`, navState);
+            return;
+          }
+          if (matchedTask) {
+            navigate(`/task/${matchedTask.id}`, navState);
+            return;
+          }
+        }
+
+        const matchedTask = tasks.find(
+          (t) => String(t.title || '').trim().toLowerCase() === quoted.toLowerCase()
+        );
+        if (matchedTask) {
+          navigate(`/task/${matchedTask.id}`, navState);
+          return;
+        }
+
+        const matchedProject = accessibleProjects.find(
+          (p) => String(p.name || '').trim().toLowerCase() === quoted.toLowerCase()
+        );
+        if (matchedProject) {
+          navigate(`/project/${matchedProject.id}`);
+          return;
+        }
+      }
+
+      if (titleLower.includes('member') && activeProjectId) {
+        navigate(`/project/${activeProjectId}/members`);
+        return;
+      }
+
+      navigate(activeProjectId ? `/project/${activeProjectId}` : '/projects');
+    },
+    [navigate, tasks, accessibleProjects, activeProjectId]
+  );
+
+  // Keyboard Shortcuts — Escape (close modals) & N (new task)
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (!authSession) return;
@@ -505,13 +626,14 @@ const [priorityFilter, setPriorityFilter] = useState('all');
           onClearNotifications={handleClearNotifications}
           onMarkAllNotificationsRead={handleMarkAllRead}
           onRemoveNotification={handleRemoveNotification}
+          onNotificationClick={handleNotificationClick}
           user={authSession.user}
           onUpdateAvatar={handleUpdateProfileAvatar}
           onLogout={handleLogout}
         />
 
         {/* Scrollable Page Body */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-4">
           {isTasksLoading || isProjectsLoading ? (
             <div className="flex min-h-[50vh] items-center justify-center text-sm font-semibold text-stone-500 dark:text-stone-400">
               Loading workspace from Supabase…
@@ -605,9 +727,10 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                     canAccessActiveProject ? (
                       <RecycleBin
                         deletedTasks={visibleDeletedTasks}
+                        isAdmin={isAdmin}
                         onRestoreTask={restoreTask}
-                        onPermanentlyDeleteTask={permanentlyDeleteTask}
-                        onEmptyRecycleBin={emptyRecycleBin}
+                        onPermanentlyDeleteTask={isAdmin ? permanentlyDeleteTask : undefined}
+                        onEmptyRecycleBin={isAdmin ? emptyRecycleBin : undefined}
                       />
                     ) : (
                       <Navigate to="/projects" replace />
@@ -636,6 +759,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
             <Route
               path="/task/:id"
               element={
+                canAccessRouteTask ? (
                 <TaskDetails
                   tasks={tasks}
                   onUpdateTask={updateTask}
@@ -658,11 +782,15 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
+                ) : (
+                  <Navigate to="/projects" replace />
+                )
               }
             />
             <Route
               path="/task/:taskId/subtask/new"
               element={
+                canAccessRouteTask ? (
                 <AddSubtask
                   tasks={tasks}
                   onAddSubtask={addSubtask}
@@ -670,11 +798,15 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
+                ) : (
+                  <Navigate to="/projects" replace />
+                )
               }
             />
             <Route
               path="/task/:taskId/subtask/:subtaskId"
               element={
+                canAccessRouteTask ? (
                 <SubtaskDetails
                   tasks={tasks}
                   onUpdateSubtask={updateSubtask}
@@ -690,6 +822,9 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   activityLogs={activityLogs}
                   currentUserName={activeUserName}
                 />
+                ) : (
+                  <Navigate to="/projects" replace />
+                )
               }
             />
             <Route
@@ -697,9 +832,10 @@ const [priorityFilter, setPriorityFilter] = useState('all');
               element={
                 <RecycleBin
                   deletedTasks={deletedTasks}
+                  isAdmin={isAdmin}
                   onRestoreTask={restoreTask}
-                  onPermanentlyDeleteTask={permanentlyDeleteTask}
-                  onEmptyRecycleBin={emptyRecycleBin}
+                  onPermanentlyDeleteTask={isAdmin ? permanentlyDeleteTask : undefined}
+                  onEmptyRecycleBin={isAdmin ? emptyRecycleBin : undefined}
                 />
               }
             />
@@ -714,6 +850,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
             <Route
               path="/task/:id/edit"
               element={
+                canAccessRouteTask ? (
                 <TaskDetails
                   tasks={tasks}
                   onUpdateTask={updateTask}
@@ -737,6 +874,9 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                   currentUserName={activeUserName}
                   autoEdit={true}
                 />
+                ) : (
+                  <Navigate to="/projects" replace />
+                )
               }
             />
             <Route path="/team" element={<Navigate to="/projects" replace />} />
