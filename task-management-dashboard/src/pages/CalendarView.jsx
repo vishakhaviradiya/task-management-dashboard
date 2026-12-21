@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, X, Clock } from 'lucide-react';
-import { formatTaskId, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus, RotateCcw, X, Clock } from 'lucide-react';
+import { formatTaskId, TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES } from '../utils/taskHelpers';
 import CustomSelect from '../components/CustomSelect';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -134,28 +134,53 @@ export default function CalendarView({
 
   // Filters
   const [onlyMyTasks, setOnlyMyTasks] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
   const [memberFilter, setMemberFilter] = useState('all');
   const [hideDone, setHideDone] = useState(false);
+
+  const hasActiveFilters =
+    statusFilter !== 'all' ||
+    priorityFilter !== 'all' ||
+    categoryFilter !== 'all' ||
+    memberFilter !== 'all' ||
+    hideDone;
+
+  const handleResetFilters = () => {
+    setStatusFilter('all');
+    setPriorityFilter('all');
+    setCategoryFilter('all');
+    setMemberFilter('all');
+    setHideDone(false);
+  };
 
   const filteredTasks = useMemo(() => {
     const me = (currentUserName || '').trim().toLowerCase();
     return tasks.filter((task) => {
       if (hideDone && task.status === 'done') return false;
+      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
+      if (priorityFilter !== 'all' && task.priority !== priorityFilter) return false;
+      if (categoryFilter !== 'all' && task.category !== categoryFilter) return false;
       const assignees = Array.isArray(task.assignees) ? task.assignees : [];
       if (onlyMyTasks && me) {
         const isMine = assignees.some((a) => String(a || '').trim().toLowerCase() === me);
         if (!isMine) return false;
       }
       if (memberFilter !== 'all') {
-        const target = memberFilter.trim().toLowerCase();
-        const matchesMember = assignees.some(
-          (a) => String(a || '').trim().toLowerCase() === target
-        );
-        if (!matchesMember) return false;
+        if (memberFilter === 'unassigned') {
+          if (assignees.length > 0) return false;
+        } else {
+          const target = memberFilter.trim().toLowerCase();
+          const matchesMember = assignees.some(
+            (a) => String(a || '').trim().toLowerCase() === target
+          );
+          if (!matchesMember) return false;
+        }
       }
       return true;
     });
-  }, [tasks, hideDone, onlyMyTasks, memberFilter, currentUserName]);
+  }, [tasks, hideDone, statusFilter, priorityFilter, categoryFilter, onlyMyTasks, memberFilter, currentUserName]);
 
   const tasksByDate = useMemo(() => {
     const result = new Map();
@@ -542,17 +567,78 @@ export default function CalendarView({
         </div>
 
         <CustomSelect
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: 'All Statuses' },
+            ...TASK_STATUSES.map(({ id, label }) => ({ value: id, label })),
+          ]}
+          ariaLabel="Filter by status"
+          className="w-auto min-w-[116px]"
+          buttonClassName={`rounded-xl border pl-3 pr-7 py-1.5 text-xs font-semibold focus:border-[#C86D3B] ${
+            statusFilter !== 'all'
+              ? 'border-[#C86D3B]/60 bg-[#EFECE6]/80 text-[#9E4F24] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+              : 'border-[#E7E5E0] bg-[#FAF8F4] text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200'
+          }`}
+          menuClassName="left-0 w-40"
+          chevronClassName="right-2 h-3.5 w-3.5 text-stone-400"
+        />
+
+        <CustomSelect
+          value={priorityFilter}
+          onChange={setPriorityFilter}
+          options={[
+            { value: 'all', label: 'All Priorities' },
+            ...TASK_PRIORITIES.map(({ id, label }) => ({ value: id, label })),
+          ]}
+          ariaLabel="Filter by priority"
+          className="w-auto min-w-[122px]"
+          buttonClassName={`rounded-xl border pl-3 pr-7 py-1.5 text-xs font-semibold focus:border-[#C86D3B] ${
+            priorityFilter !== 'all'
+              ? 'border-[#C86D3B]/60 bg-[#EFECE6]/80 text-[#9E4F24] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+              : 'border-[#E7E5E0] bg-[#FAF8F4] text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200'
+          }`}
+          menuClassName="left-0 w-40"
+          chevronClassName="right-2 h-3.5 w-3.5 text-stone-400"
+        />
+
+        <CustomSelect
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          options={[
+            { value: 'all', label: 'All Categories' },
+            ...TASK_CATEGORIES.map(({ id, label }) => ({ value: id, label })),
+          ]}
+          ariaLabel="Filter by category"
+          className="w-auto min-w-[128px]"
+          buttonClassName={`rounded-xl border pl-3 pr-7 py-1.5 text-xs font-semibold focus:border-[#C86D3B] ${
+            categoryFilter !== 'all'
+              ? 'border-[#C86D3B]/60 bg-[#EFECE6]/80 text-[#9E4F24] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+              : 'border-[#E7E5E0] bg-[#FAF8F4] text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200'
+          }`}
+          menuClassName="left-0 w-44"
+          chevronClassName="right-2 h-3.5 w-3.5 text-stone-400"
+        />
+
+        <CustomSelect
           value={memberFilter}
           onChange={setMemberFilter}
           options={[
-            { value: 'all', label: 'All Members' },
+            { value: 'all', label: 'All Assignees' },
+            { value: 'unassigned', label: 'Unassigned' },
             ...members.map((m) => ({ value: m.name, label: m.name })),
           ]}
-          ariaLabel="Filter by member"
-          className="w-auto min-w-[130px]"
-          buttonClassName="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] pl-3 pr-8 py-1.5 text-xs font-semibold text-stone-700 focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-          menuClassName="left-0 w-44"
-          chevronClassName="right-2.5 h-3.5 w-3.5 text-stone-400"
+          ariaLabel="Filter by assignee"
+          className="w-auto min-w-[128px]"
+          buttonClassName={`rounded-xl border pl-3 pr-7 py-1.5 text-xs font-semibold focus:border-[#C86D3B] ${
+            memberFilter !== 'all'
+              ? 'border-[#C86D3B]/60 bg-[#EFECE6]/80 text-[#9E4F24] dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+              : 'border-[#E7E5E0] bg-[#FAF8F4] text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200'
+          }`}
+          menuClassName="left-0 w-52"
+          chevronClassName="right-2 h-3.5 w-3.5 text-stone-400"
+          searchable
+          searchPlaceholder="Search assignee..."
         />
 
         <button
@@ -566,6 +652,17 @@ export default function CalendarView({
         >
           {hideDone ? 'Showing Pending Only' : 'Hide Done'}
         </button>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="inline-flex items-center gap-1 rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold text-stone-600 transition hover:text-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300 dark:hover:text-amber-400"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Reset
+          </button>
+        )}
 
         <span className="ml-auto text-[11px] font-medium text-stone-400">
           {filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'}

@@ -24,8 +24,8 @@ export default function ProjectMembers({
     [registeredUsers, memberUserIdSet]
   );
 
-  const availableCount = useMemo(
-    () => (registeredUsers || []).filter((u) => !memberUserIdSet.has(u.id)).length,
+  const availableUsers = useMemo(
+    () => (registeredUsers || []).filter((u) => !memberUserIdSet.has(u.id)),
     [registeredUsers, memberUserIdSet]
   );
 
@@ -100,22 +100,22 @@ export default function ProjectMembers({
                   label:
                     registeredUsers.length === 0
                       ? 'No registered users found'
-                      : `Select user (${availableCount} pending)`,
+                      : availableUsers.length === 0
+                        ? 'All users are already in this project'
+                        : 'Select member',
                 },
-                ...registeredUsers.map((u) => {
-                  const isAdded = memberUserIdSet.has(u.id);
-                  return {
-                    value: u.id,
-                    label: `${u.name} (${u.email})${isAdded ? ' — Added' : ''}`,
-                    disabled: isAdded,
-                  };
-                }),
+                ...availableUsers.map((u) => ({
+                  value: u.id,
+                  label: `${u.name} (${u.email})`,
+                })),
               ]}
               ariaLabel="Select registered user to add to project"
               className="w-full min-w-0"
               buttonClassName="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2.5 pr-9 text-sm text-stone-900 focus:border-[#C86D3B] focus:ring-2 focus:ring-[#C86D3B]/15 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
               menuClassName="left-0 w-full"
               chevronClassName="right-2.5 h-4 w-4 text-stone-400"
+              searchable
+              searchPlaceholder="Search member by name or email..."
             />
 
             <button
@@ -124,7 +124,7 @@ export default function ProjectMembers({
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#C86D3B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Plus className="h-4 w-4" />
-              {isAdding ? 'Adding…' : 'Add to Project'}
+              {isAdding ? 'Submitting…' : selectedUserId ? 'Submit' : 'Add to Project'}
             </button>
           </form>
         )}

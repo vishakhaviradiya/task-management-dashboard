@@ -99,65 +99,10 @@ export default function Dashboard({
     };
   }, [tasks]);
 
-  // Assignee filter ('all' | 'unassigned' | <assigneeName>)
-  const [assigneeFilter, setAssigneeFilter] = useState('all');
-
-  const assigneeOptions = useMemo(() => {
-    let unassignedCount = 0;
-    const countsByPerson = new Map();
-    const normalizedCurrentUser = (currentUserName || '').trim().toLowerCase();
-
-    tasks.forEach((task) => {
-      const assignees = Array.isArray(task.assignees)
-        ? task.assignees.map((n) => String(n || '').trim()).filter(Boolean)
-        : [];
-      if (assignees.length === 0) {
-        unassignedCount += 1;
-        return;
-      }
-
-      const seenInTask = new Set();
-      assignees.forEach((name) => {
-        const lower = name.toLowerCase();
-        const isCurrentUser = lower === 'you' || (normalizedCurrentUser !== '' && lower === normalizedCurrentUser);
-        const key = isCurrentUser ? '__current_user__' : lower;
-        if (seenInTask.has(key)) return;
-        seenInTask.add(key);
-
-        const existing = countsByPerson.get(key);
-        if (existing) {
-          existing.count += 1;
-          if (!isCurrentUser && existing.displayName === existing.displayName.toLowerCase() && name !== lower) {
-            existing.displayName = name;
-          }
-        } else {
-          countsByPerson.set(key, {
-            displayName: isCurrentUser ? 'You' : name,
-            count: 1,
-          });
-        }
-      });
-    });
-
-    const options = Array.from(countsByPerson.entries())
-      .map(([key, info]) => ({
-        value: key,
-        label: getAssigneeLabel(info.displayName, currentUserName),
-        count: info.count,
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-
-    if (unassignedCount > 0) {
-      options.push({ value: 'unassigned', label: 'Unassigned', count: unassignedCount });
-    }
-    return options;
-  }, [tasks, currentUserName]);
-
   const hasActiveFilters = Boolean(
     statusFilter !== 'all' ||
     priorityFilter !== 'all' ||
     selectedCategory !== 'all' ||
-    assigneeFilter !== 'all' ||
     searchTerm.trim() !== ''
   );
 
@@ -166,15 +111,9 @@ export default function Dashboard({
     setPriorityFilter('all');
     onSelectCategory('all');
     onSearchChange('');
-    setAssigneeFilter('all');
     setTableSort({ column: null, direction: 'asc' });
     setCurrentPage(1);
   }, [onSelectCategory, onSearchChange]);
-
-  const handleAssigneeChange = useCallback((value) => {
-    setAssigneeFilter(value);
-    setCurrentPage(1);
-  }, []);
 
   // 2. useMemo for Filtered and Sorted Tasks
   const filteredAndSortedTasks = useMemo(() => {
@@ -203,27 +142,6 @@ export default function Dashboard({
     // Category filter
     if (selectedCategory !== 'all') {
       result = result.filter((t) => t.category === selectedCategory);
-    }
-
-    // Assignee filter ('unassigned', '__current_user__', or normalized lowercase person name)
-    if (assigneeFilter === 'unassigned') {
-      result = result.filter((t) => !Array.isArray(t.assignees) || t.assignees.length === 0);
-    } else if (assigneeFilter === '__current_user__') {
-      const normalizedCurrentUser = (currentUserName || '').trim().toLowerCase();
-      result = result.filter(
-        (t) =>
-          Array.isArray(t.assignees) &&
-          t.assignees.some((a) => {
-            const lower = String(a || '').trim().toLowerCase();
-            return lower === 'you' || (normalizedCurrentUser !== '' && lower === normalizedCurrentUser);
-          })
-      );
-    } else if (assigneeFilter !== 'all') {
-      result = result.filter(
-        (t) =>
-          Array.isArray(t.assignees) &&
-          t.assignees.some((a) => String(a || '').trim().toLowerCase() === assigneeFilter)
-      );
     }
 
     // Sorting
@@ -298,7 +216,6 @@ export default function Dashboard({
     statusFilter,
     priorityFilter,
     selectedCategory,
-    assigneeFilter,
     currentUserName,
     sortBy,
     viewMode,
@@ -507,9 +424,6 @@ export default function Dashboard({
         onPriorityChange={setPriorityFilter}
         categoryFilter={selectedCategory}
         onCategoryChange={onSelectCategory}
-        assigneeFilter={assigneeFilter}
-        onAssigneeChange={handleAssigneeChange}
-        assigneeOptions={assigneeOptions}
         sortBy={sortBy}
         onSortChange={setSortBy}
         viewMode={viewMode}
