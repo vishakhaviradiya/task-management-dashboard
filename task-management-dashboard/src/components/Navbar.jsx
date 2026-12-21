@@ -11,7 +11,6 @@ import {
   X,
   LogOut,
   Camera,
-  Mail,
   Trash2,
   ChevronDown,
 } from 'lucide-react';
@@ -47,6 +46,7 @@ export default function Navbar({
 }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [showAvatarMenu, setShowAvatarMenu] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false);
   const notificationRef = useRef(null);
@@ -66,12 +66,14 @@ export default function Navbar({
       }
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setShowProfileMenu(false);
+        setShowAvatarMenu(false);
       }
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setShowNotifications(false);
         setShowProfileMenu(false);
+        setShowAvatarMenu(false);
       }
     };
     if (showNotifications || showProfileMenu) {
@@ -94,6 +96,7 @@ export default function Navbar({
 
   const toggleProfileMenu = () => {
     setShowProfileMenu((prev) => !prev);
+    setShowAvatarMenu(false);
     setShowNotifications(false);
     setAvatarError('');
   };
@@ -361,8 +364,8 @@ export default function Navbar({
               </button>
 
               {showProfileMenu && (
-                <div className="absolute right-0 mt-2.5 w-72 bg-[#FFFDF9] dark:bg-stone-900 rounded-2xl shadow-xl border border-[#E7E5E0] dark:border-stone-800 overflow-hidden z-50">
-                  <div className="p-4 border-b border-[#E7E5E0] dark:border-stone-800 bg-[#FAF8F4] dark:bg-stone-900/80">
+                <div className="absolute right-0 mt-2.5 w-72 bg-[#FAF8F4] dark:bg-stone-900 rounded-2xl shadow-xl border border-[#E7E5E0] dark:border-stone-800 z-50">
+                  <div className="p-4 rounded-2xl">
                     <div className="flex items-center gap-3.5">
                       <div className="relative shrink-0">
                         {user?.avatarUrl ? (
@@ -377,16 +380,55 @@ export default function Navbar({
                           </div>
                         )}
                         {onUpdateAvatar && (
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={isUpdatingAvatar}
-                            className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#C86D3B] hover:bg-[#b55e2e] text-white flex items-center justify-center shadow-sm border-2 border-[#FFFDF9] dark:border-stone-900 transition disabled:opacity-60"
-                            title="Upload profile photo"
-                            aria-label="Upload profile photo"
-                          >
-                            <Camera className="w-3 h-3" />
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (user?.avatarUrl) {
+                                  setShowAvatarMenu((prev) => !prev);
+                                } else {
+                                  setShowAvatarMenu(false);
+                                  fileInputRef.current?.click();
+                                }
+                              }}
+                              disabled={isUpdatingAvatar}
+                              className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#C86D3B] hover:bg-[#b55e2e] text-white flex items-center justify-center shadow-sm border-2 border-[#FFFDF9] dark:border-stone-900 transition disabled:opacity-60"
+                              title={user?.avatarUrl ? 'Photo options' : 'Upload profile photo'}
+                              aria-label={user?.avatarUrl ? 'Photo options' : 'Upload profile photo'}
+                              aria-expanded={user?.avatarUrl ? showAvatarMenu : undefined}
+                            >
+                              <Camera className="w-3 h-3" />
+                            </button>
+
+                            {user?.avatarUrl && showAvatarMenu && (
+                              <div className="absolute left-0 top-full mt-2 w-40 rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] p-1 shadow-lg dark:border-stone-700 dark:bg-stone-900 z-50">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowAvatarMenu(false);
+                                    fileInputRef.current?.click();
+                                  }}
+                                  disabled={isUpdatingAvatar}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-stone-700 transition hover:bg-[#FAF8F4] dark:text-stone-200 dark:hover:bg-stone-800"
+                                >
+                                  <Camera className="w-3.5 h-3.5 text-[#C86D3B]" />
+                                  <span>Change Photo</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setShowAvatarMenu(false);
+                                    handleRemoveAvatar();
+                                  }}
+                                  disabled={isUpdatingAvatar}
+                                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Remove Photo</span>
+                                </button>
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
 
@@ -401,54 +443,27 @@ export default function Navbar({
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-stone-500 dark:text-stone-400">
-                          <Mail className="w-3 h-3 shrink-0 text-[#C86D3B]" />
-                          <span className="truncate" title={user?.email || ''}>
-                            {user?.email || 'No email available'}
-                          </span>
-                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {onUpdateAvatar && (
-                    <div className="p-3 space-y-2">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={handleAvatarFileChange}
-                        className="hidden"
-                      />
+                    {onUpdateAvatar && (
+                      <>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleAvatarFileChange}
+                          className="hidden"
+                        />
 
-                      {avatarError && (
-                        <p className="rounded-lg bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                          {avatarError}
-                        </p>
-                      )}
-
-                      <div className="flex items-center gap-2">
-
-
-                        {user?.avatarUrl && (
-                          <button
-                            type="button"
-                            onClick={handleRemoveAvatar}
-                            disabled={isUpdatingAvatar}
-                            className="flex items-center justify-center gap-1 rounded-xl px-2.5 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 transition disabled:opacity-60"
-                            title="Remove photo"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Remove</span>
-                          </button>
+                        {avatarError && (
+                          <p className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            {avatarError}
+                          </p>
                         )}
-                      </div>
-
-                      <p className="text-[10px] text-stone-400 dark:text-stone-500 text-center">
-                        PNG, JPG or WebP · Max 2 MB
-                      </p>
-                    </div>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

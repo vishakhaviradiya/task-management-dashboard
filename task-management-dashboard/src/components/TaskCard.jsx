@@ -266,6 +266,13 @@ export default function TaskCard({
                 alt={primaryAssigneeMember.name}
                 className="h-4 w-4 shrink-0 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700"
               />
+            ) : primaryAssigneeName ? (
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 rounded-full bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] flex items-center justify-center text-[9px] font-bold text-white"
+              >
+                {primaryAssigneeName.trim().charAt(0).toUpperCase()}
+              </span>
             ) : (
               <Users className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
             )}

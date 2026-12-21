@@ -566,6 +566,7 @@ export default function Dashboard({
           {TASK_STATUSES.map((status) => {
             const columnTasks = filteredAndSortedTasks.filter((t) => t.status === status.id);
             const columnTaskIds = columnTasks.map((task) => task.id);
+            const hasColumnSelection = columnTaskIds.some((id) => selectedTaskIds.includes(id));
             const areAllColumnTasksSelected =
               columnTaskIds.length > 0 &&
               columnTaskIds.every((id) => selectedTaskIds.includes(id));
@@ -622,7 +623,7 @@ export default function Dashboard({
                         teamMembers={teamMembers}
                         isSelected={selectedTaskIds.includes(task.id)}
                         onToggleSelect={handleToggleSelect}
-                        hasAnySelection={selectedTaskIds.length > 0} 
+                        hasAnySelection={hasColumnSelection}
                         selectedTasks={selectedTasks}
                         onDragSelectionChange={setDraggedTaskCount}
                         currentUserName={currentUserName}
