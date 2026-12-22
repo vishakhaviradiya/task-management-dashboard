@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { lookupRegisteredEmail, requestPasswordReset, resendSignUpOtp, signUp, verifyEmailOtp } from '../utils/auth';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_OTP_ATTEMPTS = 3;
 
 const getPasswordChecks = (pwd = '') => [
   { label: '6+ characters', met: pwd.length >= 6 },
@@ -16,12 +17,15 @@ const getPasswordChecks = (pwd = '') => [
 export default function Login({ onLogin, onSignUpSuccess }) {
   const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
   const [isSignUp, setIsSignUp] = useState(false);
+  const [isSignUpEmailVerified, setIsSignUpEmailVerified] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaWidgetKey, setCaptchaWidgetKey] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
@@ -29,7 +33,9 @@ export default function Login({ onLogin, onSignUpSuccess }) {
   const [forgotStep, setForgotStep] = useState(false);
   const [pendingEmail, setPendingEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
+  const [otpAttempts, setOtpAttempts] = useState(0);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const isOtpLocked = otpAttempts >= MAX_OTP_ATTEMPTS;
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -40,6 +46,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
   const enterOtpStep = (targetEmail, message) => {
     setPendingEmail(targetEmail);
     setOtpCode('');
+    setOtpAttempts(0);
     setOtpStep(true);
     setError('');
     setSuccessMessage(message);
@@ -54,20 +61,27 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     const cleanEmail = email.trim();
     const isValidEmail = Boolean(cleanEmail && EMAIL_REGEX.test(cleanEmail));
 
-    // On Sign Up, check whether the email already exists BEFORE validating password rules
-    if (isSignUp && isValidEmail) {
+    // Step 1 of Sign Up: verify email format & check if account already exists
+    if (isSignUp && !isSignUpEmailVerified) {
+      if (!isValidEmail) {
+        setError('Wrong email. Please enter a valid email address.');
+        return;
+      }
       setIsSubmitting(true);
       try {
         const alreadyExists = await lookupRegisteredEmail(cleanEmail);
         if (alreadyExists === true) {
           setError('This account already exists. Please sign in.');
-          setIsSubmitting(false);
           return;
         }
+        setIsSignUpEmailVerified(true);
+        setSuccessMessage('Email available! Enter your full name and password to continue.');
       } catch {
-        // Proceed to normal validation if lookup fails
+        setError('Could not verify email. Please try again.');
+      } finally {
+        setIsSubmitting(false);
       }
-      setIsSubmitting(false);
+      return;
     }
 
     const validationErrors = [];
@@ -75,9 +89,17 @@ export default function Login({ onLogin, onSignUpSuccess }) {
       validationErrors.push('Wrong email. Please enter a valid email address.');
     }
     if (isSignUp) {
+      if (!name.trim()) {
+        validationErrors.push('Please enter your full name.');
+      }
       const allPassed = getPasswordChecks(password).every((rule) => rule.met);
       if (!allPassed) {
         validationErrors.push('Password must be 6+ characters with lowercase, number, and special character.');
+      }
+      if (!confirmPassword) {
+        validationErrors.push('Please confirm your password.');
+      } else if (password !== confirmPassword) {
+        validationErrors.push('Passwords do not match. Please enter the same password.');
       }
     } else if (!password || password.length < 6) {
       validationErrors.push('Wrong password. Password must be at least 6 characters long.');
@@ -114,7 +136,9 @@ export default function Login({ onLogin, onSignUpSuccess }) {
             `We sent a 8-digit OTP to ${cleanEmail}. Enter it below to verify your account.`
           );
           setIsSignUp(false);
+          setIsSignUpEmailVerified(false);
           setPassword('');
+          setConfirmPassword('');
         }
       } else {
         // Standard Log In
@@ -145,6 +169,11 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     setError('');
     setSuccessMessage('');
 
+    if (isOtpLocked) {
+      setError('Too many wrong OTP attempts (3/3). Please click Resend OTP to get a new code.');
+      return;
+    }
+
     const cleanOtp = otpCode.trim();
     if (cleanOtp.length < 8) {
       setError('Please enter the 8-digit OTP sent to your email.');
@@ -159,10 +188,19 @@ export default function Login({ onLogin, onSignUpSuccess }) {
       } else {
         setOtpStep(false);
         setOtpCode('');
+        setOtpAttempts(0);
         setSuccessMessage('Email verified! You can now log in with your email and password.');
       }
     } catch (otpError) {
-      setError(otpError instanceof Error ? otpError.message : 'Invalid or expired OTP. Please try again.');
+      const nextAttempts = otpAttempts + 1;
+      setOtpAttempts(nextAttempts);
+      if (nextAttempts >= MAX_OTP_ATTEMPTS) {
+        setError('Too many wrong OTP attempts (3/3). Please click Resend OTP to get a new code.');
+      } else {
+        const baseMsg = otpError instanceof Error ? otpError.message : 'Invalid or expired OTP. Please try again.';
+        const remaining = MAX_OTP_ATTEMPTS - nextAttempts;
+        setError(`${baseMsg} (${remaining} attempt${remaining === 1 ? '' : 's'} left)`);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -179,6 +217,8 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     setIsSubmitting(true);
     try {
       await resendSignUpOtp({ email: pendingEmail, captchaToken });
+      setOtpAttempts(0);
+      setOtpCode('');
       setSuccessMessage(`A new OTP has been sent to ${pendingEmail}.`);
       setResendCooldown(30);
     } catch (resendError) {
@@ -220,11 +260,16 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     }
   };
 
-  const toggleMode = () => {
+  const toggleMode = (event) => {
+    event?.preventDefault();
     setIsSignUp((prev) => !prev);
+    setIsSignUpEmailVerified(false);
+    setConfirmPassword('');
+    setShowConfirmPassword(false);
     setOtpStep(false);
     setForgotStep(false);
     setOtpCode('');
+    setOtpAttempts(0);
     setError('');
     setSuccessMessage('');
     setCaptchaToken('');
@@ -376,9 +421,10 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                   autoComplete="one-time-code"
                   maxLength={8}
                   required
+                  disabled={isOtpLocked || isSubmitting}
                   value={otpCode}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\s+/g, ''))}
-                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-center font-mono text-lg tracking-[0.35em] text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-center font-mono text-lg tracking-[0.35em] text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:opacity-60 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:disabled:bg-stone-800"
                   placeholder="12345678"
                 />
               </div>
@@ -418,10 +464,10 @@ export default function Login({ onLogin, onSignUpSuccess }) {
 
               <button
                 type="submit"
-                disabled={isSubmitting || otpCode.trim().length < 6}
+                disabled={isSubmitting || isOtpLocked || otpCode.trim().length < 6}
                 className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSubmitting ? 'Verifying…' : 'Verify & Continue'}
+                {isOtpLocked ? 'Resend OTP Required' : isSubmitting ? 'Verifying…' : 'Verify & Continue'}
               </button>
 
               <div className="flex items-center justify-between pt-2 text-xs">
@@ -438,6 +484,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                   onClick={() => {
                     setOtpStep(false);
                     setOtpCode('');
+                    setOtpAttempts(0);
                     setError('');
                     setSuccessMessage('');
                   }}
@@ -449,8 +496,50 @@ export default function Login({ onLogin, onSignUpSuccess }) {
             </form>
           ) : (
             <form className="mt-8 space-y-4" onSubmit={handleSubmit} noValidate>
-              {/* Full Name input (only shown in Sign Up mode) */}
-              {isSignUp && (
+              {/* Email input */}
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <label
+                    htmlFor="login-email"
+                    className="block text-sm font-semibold text-stone-700 dark:text-stone-300"
+                  >
+                    Email address
+                  </label>
+                  {isSignUp && isSignUpEmailVerified && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSignUpEmailVerified(false);
+                        setConfirmPassword('');
+                        setShowConfirmPassword(false);
+                        setError('');
+                        setSuccessMessage('');
+                      }}
+                      className="text-xs font-semibold text-[#C86D3B] hover:underline dark:text-amber-400"
+                    >
+                      Change email
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  readOnly={isSignUp && isSignUpEmailVerified}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={`w-full rounded-xl border border-[#E7E5E0] px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:text-stone-100 ${
+                    isSignUp && isSignUpEmailVerified
+                      ? 'bg-[#FAF8F4] text-stone-600 dark:bg-stone-800/70 dark:text-stone-300'
+                      : 'bg-[#FFFDF9] dark:bg-stone-950'
+                  }`}
+                  placeholder="you@example.com"
+                />
+              </div>
+
+              {/* Full Name input (shown in Sign Up mode only after email verification) */}
+              {isSignUp && isSignUpEmailVerified && (
                 <div>
                   <label
                     htmlFor="signup-name"
@@ -472,77 +561,94 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                 </div>
               )}
 
-              {/* Email input */}
-              <div>
-                <label
-                  htmlFor="login-email"
-                  className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
-                >
-                  Email address
-                </label>
-                <input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-                  placeholder="you@example.com"
-                />
-              </div>
-
-              {/* Password input */}
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="login-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 pr-12 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
-                    placeholder={isSignUp ? 'Min 6 chars (e.g. abc@123)' : 'Enter your password'}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((visible) => !visible)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 focus:outline-none dark:hover:bg-stone-800 dark:hover:text-stone-200"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+              {/* Password input (hidden during Sign Up step 1 email check) */}
+              {(!isSignUp || isSignUpEmailVerified) && (
+                <div>
+                  <label
+                    htmlFor="login-password"
+                    className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 pr-12 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                      placeholder={isSignUp ? 'Min 6 chars (e.g. abc@123)' : 'Enter your password'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((visible) => !visible)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 focus:outline-none dark:hover:bg-stone-800 dark:hover:text-stone-200"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {turnstileSiteKey ? (
-                <div className="flex justify-center">
-                  <Turnstile
-                    key={captchaWidgetKey}
-                    siteKey={turnstileSiteKey}
-                    onSuccess={setCaptchaToken}
-                    onExpire={() => setCaptchaToken('')}
-                    onError={() => {
-                      setCaptchaToken('');
-                      setError('CAPTCHA could not be loaded. Please try again.');
-                    }}
-                  />
+              {/* Confirm Password input (shown in Sign Up step 2) */}
+              {isSignUp && isSignUpEmailVerified && (
+                <div>
+                  <label
+                    htmlFor="signup-confirm-password"
+                    className="mb-2 block text-sm font-semibold text-stone-700 dark:text-stone-300"
+                  >
+                    Confirm password
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="signup-confirm-password"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 pr-12 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C86D3B] focus:ring-4 focus:ring-[#C86D3B]/10 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100"
+                      placeholder="Re-enter your password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword((visible) => !visible)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-400 transition hover:bg-stone-100 hover:text-stone-700 focus:outline-none dark:hover:bg-stone-800 dark:hover:text-stone-200"
+                      aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
-                >
-                  CAPTCHA is not configured. Set VITE_TURNSTILE_SITE_KEY to enable sign in.
-                </p>
+              )}
+
+              {(!isSignUp || isSignUpEmailVerified) && (
+                turnstileSiteKey ? (
+                  <div className="flex justify-center">
+                    <Turnstile
+                      key={captchaWidgetKey}
+                      siteKey={turnstileSiteKey}
+                      onSuccess={setCaptchaToken}
+                      onExpire={() => setCaptchaToken('')}
+                      onError={() => {
+                        setCaptchaToken('');
+                        setError('CAPTCHA could not be loaded. Please try again.');
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+                  >
+                    CAPTCHA is not configured. Set VITE_TURNSTILE_SITE_KEY to enable sign in.
+                  </p>
+                )
               )}
 
               {/* Success banner */}
@@ -570,6 +676,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                 {isSignUp ? (
                   <>
                     <button
+                      key="signup-back-to-signin"
                       type="button"
                       onClick={toggleMode}
                       disabled={isSubmitting}
@@ -578,16 +685,27 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                       Sign in
                     </button>
                     <button
+                      key="signup-submit-btn"
                       type="submit"
-                      disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
+                      disabled={
+                        isSubmitting ||
+                        (isSignUpEmailVerified && (!captchaToken || !turnstileSiteKey))
+                      }
                       className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                      {isSubmitting ? 'Signing up…' : 'Sign up'}
+                      {isSignUpEmailVerified
+                        ? isSubmitting
+                          ? 'Signing up…'
+                          : 'Sign up'
+                        : isSubmitting
+                          ? 'Checking…'
+                          : 'Continue'}
                     </button>
                   </>
                 ) : (
                   <>
                     <button
+                      key="signin-submit-btn"
                       type="submit"
                       disabled={isSubmitting || !captchaToken || !turnstileSiteKey}
                       className="flex w-full items-center justify-center rounded-xl bg-[#C86D3B] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-[#B45D2E] disabled:cursor-not-allowed disabled:opacity-60"
@@ -595,6 +713,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
                       {isSubmitting ? 'Signing in…' : 'Sign in'}
                     </button>
                     <button
+                      key="signin-switch-to-signup"
                       type="button"
                       onClick={toggleMode}
                       disabled={isSubmitting}
