@@ -261,11 +261,20 @@ export async function verifyEmailOtp({ email, token }) {
 
 // 4c. Resend Sign Up Email OTP
 export async function resendSignUpOtp({ email, captchaToken }) {
-  const { error } = await supabase.auth.resend({
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) {
+    throw new Error('Email address is missing. Please go back and sign up again.');
+  }
+
+  const payload = {
     type: 'signup',
-    email: email.trim(),
-    options: { captchaToken },
-  });
+    email: cleanEmail,
+  };
+  if (captchaToken) {
+    payload.options = { captchaToken };
+  }
+
+  const { error } = await supabase.auth.resend(payload);
 
   if (error) {
     throw new Error(error.message);

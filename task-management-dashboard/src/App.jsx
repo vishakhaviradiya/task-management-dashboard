@@ -240,6 +240,7 @@ export default function App() {
     addMemberToProject,
     removeMemberFromProject,
     updateRegisteredUserAvatar,
+    refreshRegisteredUsers,
   } = useProjects({
     userId: authSession?.user?.id,
     onNotify: showNotification,
@@ -749,6 +750,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                         isAdmin={isAdmin}
                         onAddMember={handleAddProjectMember}
                         onRemoveMember={removeMemberFromProject}
+                        onRefreshUsers={refreshRegisteredUsers}
                       />
                     ) : (
                       <Navigate to="/projects" replace />

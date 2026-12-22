@@ -20,6 +20,7 @@ export default function CustomSelect({
   leadingDotColor = '',
   searchable = false,
   searchPlaceholder = 'Search...',
+  onOpen,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -65,7 +66,11 @@ export default function CustomSelect({
   const handleToggle = (e) => {
     if (stopPropagation) e.stopPropagation();
     if (disabled) return;
-    setIsOpen((prev) => !prev);
+    setIsOpen((prev) => {
+      const next = !prev;
+      if (next) onOpen?.();
+      return next;
+    });
   };
 
   return (

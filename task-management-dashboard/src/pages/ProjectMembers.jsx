@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, Users } from 'lucide-react';
 import ConfirmModal from '../components/ConfirmModal';
 import CustomSelect from '../components/CustomSelect';
@@ -11,7 +11,11 @@ export default function ProjectMembers({
   isAdmin = false,
   onAddMember,
   onRemoveMember,
+  onRefreshUsers,
 }) {
+  useEffect(() => {
+    onRefreshUsers?.();
+  }, [onRefreshUsers]);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [formError, setFormError] = useState('');
   const [isAdding, setIsAdding] = useState(false);
@@ -116,6 +120,7 @@ export default function ProjectMembers({
               chevronClassName="right-2.5 h-4 w-4 text-stone-400"
               searchable
               searchPlaceholder="Search member by name or email..."
+              onOpen={onRefreshUsers}
             />
 
             <button

@@ -171,6 +171,14 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'project_members' },
+        () => {
+          fetchProjects();
+          fetchProjectMembers();
+        }
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'profiles' },
         () => {
           fetchRegisteredUsers();
@@ -178,10 +186,28 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
       )
       .subscribe();
 
+    const syncAll = () => {
+      fetchProjects();
+      fetchProjectMembers();
+      fetchRegisteredUsers();
+    };
+    const handleWindowFocus = () => {
+      syncAll();
+    };
+    const handleVisibilityChange = () => {
+      if (!document.hidden) {
+        syncAll();
+      }
+    };
+    window.addEventListener('focus', handleWindowFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       supabase.removeChannel(channel);
+      window.removeEventListener('focus', handleWindowFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [userId, fetchRegisteredUsers]);
+  }, [userId, fetchProjects, fetchProjectMembers, fetchRegisteredUsers]);
 
   const addProject = useCallback(
     async ({ name, description = '' }) => {
@@ -356,6 +382,7 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
     addMemberToProject,
     removeMemberFromProject,
     updateRegisteredUserAvatar,
+    refreshRegisteredUsers: fetchRegisteredUsers,
   };
 }
 

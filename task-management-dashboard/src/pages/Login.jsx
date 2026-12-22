@@ -50,7 +50,7 @@ export default function Login({ onLogin, onSignUpSuccess }) {
     setOtpStep(true);
     setError('');
     setSuccessMessage(message);
-    setResendCooldown(30);
+    setResendCooldown(60);
   };
 
   const handleSubmit = async (event) => {
@@ -209,8 +209,12 @@ export default function Login({ onLogin, onSignUpSuccess }) {
   const handleResendOtp = async () => {
     setError('');
     setSuccessMessage('');
+    if (!pendingEmail) {
+      setError('Email address is missing. Please go back to login and try again.');
+      return;
+    }
     if (turnstileSiteKey && !captchaToken) {
-      setError('Please complete the CAPTCHA before resending the OTP.');
+      setError('Please complete the CAPTCHA above before resending the OTP.');
       return;
     }
 
@@ -219,10 +223,18 @@ export default function Login({ onLogin, onSignUpSuccess }) {
       await resendSignUpOtp({ email: pendingEmail, captchaToken });
       setOtpAttempts(0);
       setOtpCode('');
-      setSuccessMessage(`A new OTP has been sent to ${pendingEmail}.`);
-      setResendCooldown(30);
+      setSuccessMessage(`A new OTP has been sent to ${pendingEmail}. Please check your inbox and Spam folder.`);
+      setResendCooldown(60);
     } catch (resendError) {
-      setError(resendError instanceof Error ? resendError.message : 'Failed to resend OTP.');
+      const msg = resendError instanceof Error ? resendError.message : 'Failed to resend OTP.';
+      const waitMatch = msg.match(/after\s+(\d+)\s+second/i);
+      if (waitMatch) {
+        const waitSec = Number(waitMatch[1]);
+        if (!Number.isNaN(waitSec) && waitSec > 0) {
+          setResendCooldown(waitSec);
+        }
+      }
+      setError(msg);
     } finally {
       setIsSubmitting(false);
       setCaptchaToken('');
