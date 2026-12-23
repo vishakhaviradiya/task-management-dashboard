@@ -492,13 +492,13 @@ export default function Dashboard({
                 onDragOver={(e) => handleDragOver(e, status.id)}
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, status.id)}
-                className={`bg-[#EFECE6]/70 dark:bg-stone-900/50 rounded-2xl p-3 border transition-all min-h-[300px] flex flex-col ${isTarget
+                className={`bg-[#EFECE6]/60 dark:bg-stone-900/50 rounded-2xl p-3 border transition-all min-h-[300px] flex flex-col ${isTarget
                   ? 'border-[#C86D3B] bg-amber-50/40 dark:bg-amber-950/20 ring-2 ring-[#C86D3B]/20'
-                  : 'border-[#E7E5E0] dark:border-stone-800'
+                  : 'border-stone-200/60 dark:border-stone-800/80'
                   }`}
               >
                 {/* Column Header */}
-                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#E2DFD7] dark:border-stone-800">
+                <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-stone-200/50 dark:border-stone-800/70">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm text-stone-800 dark:text-stone-100">
                       {status.label}

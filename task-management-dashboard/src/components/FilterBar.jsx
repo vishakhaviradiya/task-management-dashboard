@@ -87,7 +87,7 @@ export default function FilterBar({
   totalCount,
 }) {
   return (
-    <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-800 rounded-2xl px-3 py-2 shadow-xs flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-2">
+    <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/80 rounded-2xl px-3 py-2 shadow-[0_1px_3px_rgba(0,0,0,0.03)] flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between lg:gap-2">
       {/* Left side: View switcher & Filter Dropdowns */}
       <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
         {/* Board vs Table View Toggle */}

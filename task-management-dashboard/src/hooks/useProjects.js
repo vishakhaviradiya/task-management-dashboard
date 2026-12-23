@@ -341,7 +341,7 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
       const target = projectMembers.find(
         (pm) => pm.projectId === projectId && pm.userId === memberUserId
       );
-      if (!target) return;
+      if (!target) return false;
 
       setProjectMembers((prev) => prev.filter((pm) => pm.id !== target.id));
 
@@ -354,13 +354,14 @@ export function useProjects({ userId = null, onNotify, recordActivity }) {
           console.error('Supabase remove project member error:', error.message);
           onNotify?.('error', 'Failed to Remove Project Member', error.message);
           fetchProjectMembers();
-          return;
+          return false;
         }
       }
 
       const projectName = projects.find((p) => p.id === projectId)?.name || 'project';
       recordActivity?.('project_member_removed', memberName || 'Member', `removed from ${projectName}`);
       onNotify?.('info', 'Member Removed', `${memberName || 'Member'} removed from ${projectName}.`);
+      return true;
     },
     [projectMembers, projects, userId, onNotify, recordActivity, fetchProjectMembers]
   );

@@ -892,36 +892,74 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     logActivity('update', target.title, 'edited a comment', target.id);
   }, [tasks, actorName, updateTaskComments, logActivity]);
 
-  const unassignTasksFromMember = useCallback((memberName) => {
-    const affectedTasks = (tasks || []).filter(
-      (task) => Array.isArray(task.assignees) && task.assignees.includes(memberName)
-    );
-    if (!affectedTasks.length) return 0;
+  const unassignTasksFromMember = useCallback((memberName, projectId = null) => {
+    const targetName = String(memberName || '').trim().toLowerCase();
+    if (!targetName) return 0;
+
+    const matchesMember = (name) => String(name || '').trim().toLowerCase() === targetName;
+
+    const getTaskUpdates = (task) => {
+      if (projectId && task.projectId !== projectId) return null;
+      const currentAssignees = Array.isArray(task.assignees) ? task.assignees : [];
+      const hasTaskAssignee = currentAssignees.some(matchesMember);
+      const nextAssignees = hasTaskAssignee
+        ? currentAssignees.filter((assignee) => !matchesMember(assignee))
+        : currentAssignees;
+
+      let hasSubtaskChange = false;
+      const nextSubtasks = Array.isArray(task.subtasks)
+        ? task.subtasks.map((st) => {
+            const stAssignees = Array.isArray(st.assignees) ? st.assignees : null;
+            const stHasArrayMatch = stAssignees ? stAssignees.some(matchesMember) : false;
+            const stHasSingleMatch = st.assignee ? matchesMember(st.assignee) : false;
+            if (!stHasArrayMatch && !stHasSingleMatch) return st;
+            hasSubtaskChange = true;
+            return {
+              ...st,
+              ...(stAssignees
+                ? { assignees: stAssignees.filter((a) => !matchesMember(a)) }
+                : {}),
+              ...(stHasSingleMatch ? { assignee: '' } : {}),
+            };
+          })
+        : task.subtasks;
+
+      if (!hasTaskAssignee && !hasSubtaskChange) return null;
+      return {
+        ...(hasTaskAssignee ? { assignees: nextAssignees } : {}),
+        ...(hasSubtaskChange ? { subtasks: nextSubtasks } : {}),
+      };
+    };
+
+    const affectedUpdates = (tasks || [])
+      .map((task) => {
+        const updates = getTaskUpdates(task);
+        return updates ? { taskId: task.id, updates } : null;
+      })
+      .filter(Boolean);
+
+    if (!affectedUpdates.length) return 0;
 
     const updatedAt = new Date().toISOString();
+    const updatesById = new Map(affectedUpdates.map((item) => [item.taskId, item.updates]));
+
     setTasks((prevTasks) =>
-      (prevTasks || []).map((task) => (
-        Array.isArray(task.assignees) && task.assignees.includes(memberName)
-          ? {
-            ...task,
-            assignees: task.assignees.filter((assignee) => assignee !== memberName),
-            updatedAt,
-          }
-          : task
-      ))
+      (prevTasks || []).map((task) => {
+        const updates = updatesById.get(task.id);
+        return updates ? { ...task, ...updates, updatedAt } : task;
+      })
     );
 
-    affectedTasks.forEach((task) => {
-      const nextAssignees = task.assignees.filter((assignee) => assignee !== memberName);
-      persistTaskUpdate(task.id, { assignees: nextAssignees, updatedAt });
+    affectedUpdates.forEach(({ taskId, updates }) => {
+      persistTaskUpdate(taskId, { ...updates, updatedAt });
     });
 
     logActivity(
       'assign',
       memberName,
-      `unassigned from ${affectedTasks.length} task${affectedTasks.length === 1 ? '' : 's'}`
+      `unassigned from ${affectedUpdates.length} task${affectedUpdates.length === 1 ? '' : 's'}`
     );
-    return affectedTasks.length;
+    return affectedUpdates.length;
   }, [tasks, persistTaskUpdate, logActivity]);
 
   // Log work hours on a task (adds to completed_hours; remaining auto-calculates)

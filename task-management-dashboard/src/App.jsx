@@ -191,7 +191,7 @@ export default function App() {
     deleteTaskAttachmentItem,
     addSubtaskAttachment,
     deleteSubtaskAttachmentItem,
-    unassignTasksFromMember: _unassignTasksFromMember,
+    unassignTasksFromMember,
     recordActivity,
   } = useTasks(showNotification, activeUserName, authSession?.user?.id);
 
@@ -350,6 +350,21 @@ export default function App() {
         assignedBy: activeUserName,
       }),
     [addMemberToProject, activeUserName]
+  );
+
+  const handleRemoveProjectMember = useCallback(
+    async ({ projectId, memberUserId, memberName }) => {
+      const removed = await removeMemberFromProject({
+        projectId,
+        memberUserId,
+        memberName,
+      });
+      if (removed && memberName) {
+        unassignTasksFromMember(memberName, projectId);
+      }
+      return removed;
+    },
+    [removeMemberFromProject, unassignTasksFromMember]
   );
 
   // Global search & category filter lifted up to App/Navbar
@@ -749,7 +764,7 @@ const [priorityFilter, setPriorityFilter] = useState('all');
                         tasks={visibleTasks}
                         isAdmin={isAdmin}
                         onAddMember={handleAddProjectMember}
-                        onRemoveMember={removeMemberFromProject}
+                        onRemoveMember={handleRemoveProjectMember}
                         onRefreshUsers={refreshRegisteredUsers}
                       />
                     ) : (

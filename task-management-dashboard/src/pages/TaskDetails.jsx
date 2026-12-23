@@ -358,10 +358,10 @@ export default function TaskDetails({
       )}
 
       {/* Main Task Card */}
-      <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-[#E7E5E0] dark:border-stone-800 rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
+      <div className="bg-[#FFFDF9] dark:bg-stone-900 border border-stone-200/60 dark:border-stone-800/80 rounded-3xl p-4 sm:p-5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] space-y-4">
         {/* Meta selectors & status */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#E7E5E0] dark:border-stone-800 rounded-xl transition-all ${
+          className={`flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-stone-200/50 dark:border-stone-800/70 rounded-xl transition-all ${
             activeHighlight?.section === 'status'
               ? 'ring-2 ring-[#C86D3B] bg-amber-50/40 px-2.5 pt-2 dark:bg-amber-950/20'
               : ''
@@ -369,7 +369,7 @@ export default function TaskDetails({
         >
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Task ID */}
-            <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-[#E7E5E0] dark:border-stone-700">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-[#EFECE6]/80 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200/60 dark:border-stone-700/70">
               {formatTaskId(task.id)}
             </span>
 
@@ -504,7 +504,7 @@ export default function TaskDetails({
               className={`w-full px-3.5 py-2 text-lg sm:text-xl font-extrabold rounded-2xl border text-stone-900 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] transition-all ${
                 activeHighlight?.section === 'title'
                   ? 'bg-amber-100/80 border-[#C86D3B] ring-2 ring-[#C86D3B] animate-pulse dark:bg-amber-950/50 dark:border-amber-500'
-                  : 'bg-slate-50/70 dark:bg-stone-800/40 border-[#E7E5E0] dark:border-stone-700'
+                  : 'bg-slate-50/50 dark:bg-stone-800/30 border-stone-200/60 dark:border-stone-700/70'
               }`}
             />
           </div>
@@ -624,16 +624,16 @@ export default function TaskDetails({
                     className={`w-full px-3.5 py-2 text-sm rounded-2xl border text-stone-700 dark:text-stone-200 leading-relaxed placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C86D3B]/20 focus:border-[#C86D3B] resize-none transition-all ${
                       activeHighlight?.section === 'description'
                         ? 'bg-amber-100/80 border-[#C86D3B] ring-2 ring-[#C86D3B] animate-pulse dark:bg-amber-950/50 dark:border-amber-500'
-                        : 'bg-slate-50/70 dark:bg-stone-800/40 border-[#E7E5E0] dark:border-stone-700'
+                        : 'bg-slate-50/50 dark:bg-stone-800/30 border-stone-200/60 dark:border-stone-700/70'
                     }`}
                   />
                 </div>
 
                 {/* Attributes Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E7E5E0] dark:border-stone-800">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-stone-200/50 dark:border-stone-800/70">
                 {/* Due Date (opens directly below button) */}
                 <div
-                  className={`p-3 rounded-2xl bg-[#FAF8F4] dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60 transition-all ${
+                  className={`p-3 rounded-2xl bg-[#FAF8F4]/80 dark:bg-stone-800/30 border border-stone-200/60 dark:border-stone-800/60 transition-all ${
                     activeHighlight?.section === 'duedate'
                       ? 'ring-2 ring-rose-500 animate-pulse bg-rose-50/50 dark:bg-rose-950/30'
                       : ''
@@ -780,7 +780,7 @@ export default function TaskDetails({
 
                 {/* Tags */}
                 <div
-                  className={`p-3 rounded-2xl bg-slate-50/60 dark:bg-stone-800/30 border border-[#E7E5E0] dark:border-stone-800/60 transition-all ${
+                  className={`p-3 rounded-2xl bg-slate-50/40 dark:bg-stone-800/30 border border-stone-200/60 dark:border-stone-800/60 transition-all ${
                     activeHighlight?.section === 'tags'
                       ? 'ring-2 ring-[#C86D3B] animate-pulse bg-amber-50/50 dark:bg-amber-950/30'
                       : ''
@@ -839,7 +839,7 @@ export default function TaskDetails({
 
                 return (
                   <div
-                    className={`rounded-2xl border border-[#E7E5E0] bg-[#FAF8F4] p-4 space-y-3 dark:border-stone-800 dark:bg-stone-950/60 transition-all ${
+                    className={`rounded-2xl border border-stone-200/60 bg-[#FAF8F4]/80 p-4 space-y-3 dark:border-stone-800/70 dark:bg-stone-950/60 transition-all ${
                       activeHighlight?.section === 'hours'
                         ? 'ring-2 ring-[#C86D3B] animate-pulse'
                         : ''
@@ -860,7 +860,7 @@ export default function TaskDetails({
                     </div>
 
                     <div className="grid grid-cols-3 gap-2.5">
-                      <div className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 dark:border-stone-800 dark:bg-stone-900">
+                      <div className="rounded-xl border border-stone-200/60 bg-[#FFFDF9] px-3 py-2 dark:border-stone-800/70 dark:bg-stone-900">
                         <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400">
                           Estimated
                         </p>
@@ -868,16 +868,16 @@ export default function TaskDetails({
                           {estimated}h
                         </p>
                       </div>
-                      <div className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 dark:border-stone-800 dark:bg-stone-900">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      <div className="rounded-xl border border-stone-200/60 bg-[#FFFDF9] px-3 py-2 dark:border-stone-800/70 dark:bg-stone-900">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600/80 dark:text-emerald-400">
                           Completed
                         </p>
                         <p className="mt-0.5 text-base font-extrabold text-emerald-700 dark:text-emerald-300">
                           {completed}h
                         </p>
                       </div>
-                      <div className="rounded-xl border border-[#E7E5E0] bg-[#FFFDF9] px-3 py-2 dark:border-stone-800 dark:bg-stone-900">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#C86D3B] dark:text-amber-400">
+                      <div className="rounded-xl border border-stone-200/60 bg-[#FFFDF9] px-3 py-2 dark:border-stone-800/70 dark:bg-stone-900">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#C86D3B]/80 dark:text-amber-400">
                           Remaining
                         </p>
                         <p className="mt-0.5 text-base font-extrabold text-[#C86D3B] dark:text-amber-300">

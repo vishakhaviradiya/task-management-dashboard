@@ -540,7 +540,7 @@ export default function CalendarView({
       </header>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E7E5E0] bg-[#FFFDF9] px-4 py-3 shadow-xs dark:border-stone-800 dark:bg-stone-900">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200/60 bg-[#FFFDF9] px-4 py-3 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-stone-800/80 dark:bg-stone-900">
         <div className="inline-flex rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] p-0.5 dark:border-stone-700 dark:bg-stone-800">
           <button
             type="button"

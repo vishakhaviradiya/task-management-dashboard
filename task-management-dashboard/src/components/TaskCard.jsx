@@ -137,9 +137,9 @@ export default function TaskCard({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onClick={handleCardClick}
-      className={`group relative bg-[#FFFDF9] dark:bg-stone-900/95 rounded-2xl p-3.5 border shadow-xs hover:shadow-md transition-all duration-200 cursor-pointer select-none flex flex-col justify-between h-[205px] ${isSelected
+      className={`group relative bg-[#FFFDF9] dark:bg-stone-900/95 rounded-2xl p-3.5 border shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.06)] transition-all duration-200 cursor-pointer select-none flex flex-col h-[215px] ${isSelected
         ? 'border-[#C86D3B] ring-2 ring-[#C86D3B]/20 bg-amber-50/30 dark:bg-amber-950/20'
-        : 'border-[#E7E5E0] dark:border-stone-800 hover:border-[#C86D3B]/50 dark:hover:border-amber-600/50'
+        : 'border-stone-200/60 dark:border-stone-800/80 hover:border-[#C86D3B]/45 dark:hover:border-amber-600/50'
         }`}
     >
       {/* Top row: Checkbox, Category tag & 3-dot action menu */}
@@ -164,7 +164,7 @@ export default function TaskCard({
             </div>
           )}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#EFECE6] dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-[#E7E5E0] dark:border-stone-700">
+            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#EFECE6]/70 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200/60 dark:border-stone-700/70">
               {formatTaskId(task.id)}
             </span>
             <span className={`w-2 h-2 rounded-full ${categoryConfig.dotColor}`} />
@@ -223,15 +223,14 @@ export default function TaskCard({
         </div>
       </div>
 
-      {/* Task Title */}
-      <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100 group-hover:text-[#C86D3B] dark:group-hover:text-amber-400 transition line-clamp-2 shrink-0">
+      {/* Task Title (fixed 2-line slot for uniform card alignment) */}
+      <h3 className="min-h-[40px] text-sm font-semibold leading-5 text-stone-900 dark:text-stone-100 group-hover:text-[#C86D3B] dark:group-hover:text-amber-400 transition line-clamp-2 shrink-0">
         {task.title}
       </h3>
 
-      {/* Priority & Due Date Badges (Only for active tasks: todo & in_progress) */}
-      {!isLocked && (
-        <div className="mt-2.5 flex items-center justify-between gap-2">
-          {/* Priority Badge */}
+      {/* Row 2: Priority (left) & Due Date (right) — consistent across all statuses */}
+      <div className="mt-2 flex items-center justify-between gap-2 min-h-[24px]">
+        {!isLocked ? (
           <CustomSelect
             value={task.priority}
             onChange={(val) => onUpdatePriority && onUpdatePriority(val)}
@@ -243,84 +242,79 @@ export default function TaskCard({
             menuClassName="left-0 w-32"
             chevronClassName="right-2 h-3 w-3 opacity-60"
           />
+        ) : (
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${priorityConfig.badgeClass}`}
+          >
+            {priorityConfig.label}
+          </span>
+        )}
 
-          {/* Simple Due Date */}
-          {task.dueDate && (
-            <div className="flex shrink-0 items-center text-[11px] text-stone-400">
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500 dark:text-stone-400">
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Due: {formatDate(task.dueDate)}</span>
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Assigned team members + (Due Date for done task) + Subtask indicator */}
-      <div className={`${isLocked ? 'mt-3' : 'mt-2'} flex items-center justify-between gap-2`}>
-        <div className="flex min-w-0 items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5 min-w-0">
-            {primaryAssigneeMember?.avatarUrl ? (
-              <img
-                src={primaryAssigneeMember.avatarUrl}
-                alt={primaryAssigneeMember.name}
-                className="h-4 w-4 shrink-0 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700"
-              />
-            ) : primaryAssigneeName ? (
-              <span
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 rounded-full bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] flex items-center justify-center text-[9px] font-bold text-white"
-              >
-                {primaryAssigneeName.trim().charAt(0).toUpperCase()}
-              </span>
-            ) : (
-              <Users className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
-            )}
-            {!isLocked && onUpdateAssignee && teamMembers.length > 0 ? (
-              <CustomSelect
-                value={assignees[0] || ''}
-                onChange={(val) => onUpdateAssignee(val)}
-                options={[
-                  { value: '', label: 'Unassigned' },
-                  ...(assignees[0] && !teamMembers.some((m) => m.name === assignees[0])
-                    ? [{ value: assignees[0], label: getAssigneeLabel(assignees[0], currentUserName) }]
-                    : []),
-                  ...teamMembers.map((member) => ({
-                    value: member.name,
-                    label: getAssigneeLabel(member.name, currentUserName),
-                  })),
-                ]}
-                ariaLabel="Task assignee"
-                stopPropagation
-                className="max-w-[125px]"
-                buttonClassName="rounded-full bg-[#EFECE6] pl-2 pr-5 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] focus:ring-1 focus:ring-[#C86D3B]/40 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
-                menuClassName="left-0 w-44"
-                chevronClassName="right-1.5 h-3 w-3 text-stone-500 dark:text-stone-400"
-              />
-            ) : assignees.length > 0 ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                {assignees.slice(0, 1).map((assignee) => (
-                  <span
-                    key={assignee}
-                    className="max-w-full truncate rounded-full bg-[#EFECE6] px-2 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
-                    title={getAssigneeLabel(assignee, currentUserName)}
-                  >
-                    {getAssigneeLabel(assignee, currentUserName)}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <span className="text-[10px] font-medium text-stone-400 dark:text-stone-500">
-                Unassigned
-              </span>
-            )}
-          </div>
-
-          {/* In completed tasks, show Due Date right next to assignees */}
-          {isLocked && task.dueDate && (
+        {task.dueDate && (
+          <div className="flex shrink-0 items-center text-[11px] text-stone-400">
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500 dark:text-stone-400">
               <Calendar className="w-3.5 h-3.5" />
               <span>Due: {formatDate(task.dueDate)}</span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Row 3: Assignee (left) & Subtask indicator (right) — consistent across all statuses */}
+      <div className="mt-2 flex items-center justify-between gap-2 min-h-[24px]">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {primaryAssigneeMember?.avatarUrl ? (
+            <img
+              src={primaryAssigneeMember.avatarUrl}
+              alt={primaryAssigneeMember.name}
+              className="h-4 w-4 shrink-0 rounded-full object-cover border border-[#E7E5E0] dark:border-stone-700"
+            />
+          ) : primaryAssigneeName ? (
+            <span
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 rounded-full bg-gradient-to-tr from-[#C86D3B] to-[#E08E55] flex items-center justify-center text-[9px] font-bold text-white"
+            >
+              {primaryAssigneeName.trim().charAt(0).toUpperCase()}
+            </span>
+          ) : (
+            <Users className="h-3.5 w-3.5 shrink-0 text-stone-400" aria-hidden="true" />
+          )}
+          {!isLocked && onUpdateAssignee && teamMembers.length > 0 ? (
+            <CustomSelect
+              value={assignees[0] || ''}
+              onChange={(val) => onUpdateAssignee(val)}
+              options={[
+                { value: '', label: 'Unassigned' },
+                ...(assignees[0] && !teamMembers.some((m) => m.name === assignees[0])
+                  ? [{ value: assignees[0], label: getAssigneeLabel(assignees[0], currentUserName) }]
+                  : []),
+                ...teamMembers.map((member) => ({
+                  value: member.name,
+                  label: getAssigneeLabel(member.name, currentUserName),
+                })),
+              ]}
+              ariaLabel="Task assignee"
+              stopPropagation
+              className="max-w-[125px]"
+              buttonClassName="rounded-full bg-[#EFECE6] pl-2 pr-5 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] focus:ring-1 focus:ring-[#C86D3B]/40 dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
+              menuClassName="left-0 w-44"
+              chevronClassName="right-1.5 h-3 w-3 text-stone-500 dark:text-stone-400"
+            />
+          ) : assignees.length > 0 ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-1">
+              {assignees.slice(0, 1).map((assignee) => (
+                <span
+                  key={assignee}
+                  className="max-w-full truncate rounded-full bg-[#EFECE6] px-2 py-0.5 text-[10px] font-semibold text-stone-700 border border-[#E7E5E0] dark:bg-stone-800 dark:text-stone-300 dark:border-stone-700"
+                  title={getAssigneeLabel(assignee, currentUserName)}
+                >
+                  {getAssigneeLabel(assignee, currentUserName)}
+                </span>
+              ))}
+            </div>
+          ) : (
+            <span className="text-[10px] font-medium text-stone-400 dark:text-stone-500">
+              Unassigned
             </span>
           )}
         </div>
@@ -359,7 +353,7 @@ export default function TaskCard({
         if (!onMoveStatus && estimated <= 0) return null;
 
         return (
-          <div className="mt-2.5 pt-2 border-t border-[#E7E5E0] dark:border-stone-800/80 flex items-center justify-between gap-2">
+          <div className="mt-auto pt-2 border-t border-stone-200/50 dark:border-stone-800/70 flex items-center justify-between gap-2">
             {estimated > 0 && (
               <span
                 title={`Estimated: ${estimated}h · Completed: ${completed}h · Remaining: ${remaining}h`}
