@@ -20,6 +20,7 @@ export default function ProjectMembers({
   const [formError, setFormError] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [memberToRemove, setMemberToRemove] = useState(null);
+  const [reassignToName, setReassignToName] = useState('');
 
   const memberUserIdSet = useMemo(() => new Set(projectMemberUserIds), [projectMemberUserIds]);
 
@@ -61,10 +62,21 @@ export default function ProjectMembers({
     }
   };
 
-  const getMemberTaskCount = (memberName) =>
-    (tasks || []).filter(
-      (t) => Array.isArray(t.assignees) && t.assignees.includes(memberName)
+  const getMemberTaskCount = (memberName) => {
+    const target = String(memberName || '').trim().toLowerCase();
+    if (!target) return 0;
+    return (tasks || []).filter(
+      (t) =>
+        Array.isArray(t.assignees) &&
+        t.assignees.some((a) => String(a || '').trim().toLowerCase() === target)
     ).length;
+  };
+
+  const memberToRemoveTaskCount = memberToRemove ? getMemberTaskCount(memberToRemove.name) : 0;
+  const handoverCandidates = useMemo(
+    () => currentMembers.filter((m) => m.id !== memberToRemove?.id),
+    [currentMembers, memberToRemove]
+  );
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -183,7 +195,10 @@ export default function ProjectMembers({
                   {isAdmin && (
                     <button
                       type="button"
-                      onClick={() => setMemberToRemove(member)}
+                      onClick={() => {
+                        setReassignToName('');
+                        setMemberToRemove(member);
+                      }}
                       aria-label={`Remove ${member.name} from project`}
                       className="rounded-lg p-2 text-stone-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
                     >
@@ -200,8 +215,12 @@ export default function ProjectMembers({
       <ConfirmModal
         isOpen={Boolean(memberToRemove)}
         title="Remove member from project?"
-        message={`"${memberToRemove?.name}" will be removed from ${project?.name || 'this project'}.`}
-        confirmText="Remove"
+        message={
+          memberToRemoveTaskCount > 0
+            ? `"${memberToRemove?.name}" has ${memberToRemoveTaskCount} assigned task${memberToRemoveTaskCount === 1 ? '' : 's'} in ${project?.name || 'this project'}. Choose a member to hand over their tasks, or leave them unassigned.`
+            : `"${memberToRemove?.name}" will be removed from ${project?.name || 'this project'}.`
+        }
+        confirmText={memberToRemoveTaskCount > 0 && reassignToName ? 'Remove & Handover' : 'Remove'}
         cancelText="Cancel"
         onConfirm={() => {
           if (memberToRemove && project?.id) {
@@ -209,12 +228,43 @@ export default function ProjectMembers({
               projectId: project.id,
               memberUserId: memberToRemove.id,
               memberName: memberToRemove.name,
+              reassignToName,
             });
             setMemberToRemove(null);
+            setReassignToName('');
           }
         }}
-        onCancel={() => setMemberToRemove(null)}
-      />
+        onCancel={() => {
+          setMemberToRemove(null);
+          setReassignToName('');
+        }}
+      >
+        {memberToRemoveTaskCount > 0 && (
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-stone-600 dark:text-stone-300">
+              Handover tasks to
+            </label>
+            <CustomSelect
+              value={reassignToName}
+              onChange={setReassignToName}
+              options={[
+                { value: '', label: 'Leave Unassigned' },
+                ...handoverCandidates.map((m) => ({
+                  value: m.name,
+                  label: `${m.name} (${m.email})`,
+                })),
+              ]}
+              ariaLabel="Handover tasks to project member"
+              className="w-full"
+              buttonClassName="rounded-xl border border-[#E7E5E0] bg-[#FAF8F4] px-3 py-2 pr-8 text-xs font-semibold text-stone-800 focus:border-[#C86D3B] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100"
+              menuClassName="left-0 w-full"
+              chevronClassName="right-2.5 h-3.5 w-3.5 text-stone-400"
+              searchable
+              searchPlaceholder="Search project member..."
+            />
+          </div>
+        )}
+      </ConfirmModal>
     </div>
   );
 }

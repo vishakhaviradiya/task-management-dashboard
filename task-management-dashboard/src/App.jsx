@@ -353,14 +353,14 @@ export default function App() {
   );
 
   const handleRemoveProjectMember = useCallback(
-    async ({ projectId, memberUserId, memberName }) => {
+    async ({ projectId, memberUserId, memberName, reassignToName = '' }) => {
       const removed = await removeMemberFromProject({
         projectId,
         memberUserId,
         memberName,
       });
       if (removed && memberName) {
-        unassignTasksFromMember(memberName, projectId);
+        unassignTasksFromMember(memberName, projectId, reassignToName || null);
       }
       return removed;
     },

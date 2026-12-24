@@ -892,18 +892,28 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     logActivity('update', target.title, 'edited a comment', target.id);
   }, [tasks, actorName, updateTaskComments, logActivity]);
 
-  const unassignTasksFromMember = useCallback((memberName, projectId = null) => {
+  const unassignTasksFromMember = useCallback((memberName, projectId = null, reassignToMemberName = null) => {
     const targetName = String(memberName || '').trim().toLowerCase();
     if (!targetName) return 0;
 
+    const targetReassign = String(reassignToMemberName || '').trim();
     const matchesMember = (name) => String(name || '').trim().toLowerCase() === targetName;
 
+    const replaceInList = (list) => {
+      const filtered = list.filter((item) => !matchesMember(item));
+      if (targetReassign && !filtered.some((item) => String(item || '').trim().toLowerCase() === targetReassign.toLowerCase())) {
+        return [...filtered, targetReassign];
+      }
+      return filtered;
+    };
+
     const getTaskUpdates = (task) => {
-      if (projectId && task.projectId !== projectId) return null;
+      const taskProjectId = task.project_id ?? task.projectId ?? null;
+      if (projectId && taskProjectId !== projectId) return null;
       const currentAssignees = Array.isArray(task.assignees) ? task.assignees : [];
       const hasTaskAssignee = currentAssignees.some(matchesMember);
       const nextAssignees = hasTaskAssignee
-        ? currentAssignees.filter((assignee) => !matchesMember(assignee))
+        ? replaceInList(currentAssignees)
         : currentAssignees;
 
       let hasSubtaskChange = false;
@@ -917,9 +927,9 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
             return {
               ...st,
               ...(stAssignees
-                ? { assignees: stAssignees.filter((a) => !matchesMember(a)) }
+                ? { assignees: replaceInList(stAssignees) }
                 : {}),
-              ...(stHasSingleMatch ? { assignee: '' } : {}),
+              ...(stHasSingleMatch ? { assignee: targetReassign } : {}),
             };
           })
         : task.subtasks;
@@ -957,7 +967,9 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     logActivity(
       'assign',
       memberName,
-      `unassigned from ${affectedUpdates.length} task${affectedUpdates.length === 1 ? '' : 's'}`
+      targetReassign
+        ? `handed over ${affectedUpdates.length} task${affectedUpdates.length === 1 ? '' : 's'} to ${targetReassign}`
+        : `unassigned from ${affectedUpdates.length} task${affectedUpdates.length === 1 ? '' : 's'}`
     );
     return affectedUpdates.length;
   }, [tasks, persistTaskUpdate, logActivity]);

@@ -19,6 +19,7 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
   isDanger = true,
+  children = null,
 }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -65,6 +66,8 @@ export default function ConfirmModal({
         <p className="mt-3 text-sm text-stone-600 dark:text-stone-400 leading-relaxed">
           {message}
         </p>
+
+        {children && <div className="mt-4">{children}</div>}
 
         <div className="mt-6 flex items-center justify-end gap-3">
           <button
