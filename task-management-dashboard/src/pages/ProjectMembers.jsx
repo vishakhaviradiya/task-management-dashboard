@@ -62,17 +62,20 @@ export default function ProjectMembers({
     }
   };
 
-  const getMemberTaskCount = (memberName) => {
+  const getMemberTaskCount = (memberName, { excludeDone = false } = {}) => {
     const target = String(memberName || '').trim().toLowerCase();
     if (!target) return 0;
     return (tasks || []).filter(
       (t) =>
+        (!excludeDone || t.status !== 'done') &&
         Array.isArray(t.assignees) &&
         t.assignees.some((a) => String(a || '').trim().toLowerCase() === target)
     ).length;
   };
 
-  const memberToRemoveTaskCount = memberToRemove ? getMemberTaskCount(memberToRemove.name) : 0;
+  const memberToRemoveTaskCount = memberToRemove
+    ? getMemberTaskCount(memberToRemove.name, { excludeDone: true })
+    : 0;
   const handoverCandidates = useMemo(
     () => currentMembers.filter((m) => m.id !== memberToRemove?.id),
     [currentMembers, memberToRemove]

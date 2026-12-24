@@ -37,7 +37,7 @@ export function useNotifications(userId = null) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const fetchNotifications = useCallback(async () => {
+  const fetchNotifications = useCallback(async ({ silent = false } = {}) => {
     if (!userId) {
       setNotifications([]);
       knownNotificationIds.current = new Set();
@@ -45,7 +45,9 @@ export function useNotifications(userId = null) {
       return;
     }
 
-    setIsLoaded(false);
+    if (!silent) {
+      setIsLoaded(false);
+    }
 
     try {
       const { data, error } = await supabase
@@ -57,17 +59,27 @@ export function useNotifications(userId = null) {
 
       if (error) {
         console.warn('Supabase fetch notifications skipped:', error.message);
-        setIsLoaded(true);
+        if (!silent) setIsLoaded(true);
         return;
       }
 
       const normalized = (data || []).map(normalizeNotificationFromDb);
+      if (silent) {
+        const unseen = normalized.filter((item) => !knownNotificationIds.current.has(item.id));
+        if (unseen.length > 0 && !unseen[0].read) {
+          setToast({
+            type: unseen[0].type,
+            title: unseen[0].title,
+            message: unseen[0].message,
+          });
+        }
+      }
       knownNotificationIds.current = new Set(normalized.map((item) => item.id));
       setNotifications(normalized);
-      setIsLoaded(true);
+      if (!silent) setIsLoaded(true);
     } catch (err) {
       console.warn('Unexpected error loading notifications:', err);
-      setIsLoaded(true);
+      if (!silent) setIsLoaded(true);
     }
   }, [userId]);
 
@@ -75,7 +87,7 @@ export function useNotifications(userId = null) {
     fetchNotifications();
   }, [fetchNotifications]);
 
-  // Listen for realtime incoming notifications (e.g. @mentions from other members)
+  // Listen for realtime incoming notifications + sync on focus/visibility/interval
   useEffect(() => {
     if (!userId) return undefined;
     const channel = supabase
@@ -103,10 +115,23 @@ export function useNotifications(userId = null) {
       )
       .subscribe();
 
+    const syncSilent = () => {
+      if (!document.hidden) {
+        fetchNotifications({ silent: true });
+      }
+    };
+    const handleFocus = () => fetchNotifications({ silent: true });
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', syncSilent);
+    const intervalId = setInterval(syncSilent, 10000);
+
     return () => {
       supabase.removeChannel(channel);
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', syncSilent);
+      clearInterval(intervalId);
     };
-  }, [userId]);
+  }, [userId, fetchNotifications]);
 
   const showNotification = useCallback(
     (type, title, message, idOverride = null) => {

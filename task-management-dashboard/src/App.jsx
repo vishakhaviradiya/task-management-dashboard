@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { Routes, Route, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
@@ -161,6 +161,22 @@ export default function App() {
     removeNotificationsByIds,
   } = useNotifications(authSession?.user?.id);
 
+  const registeredUsersRef = useRef([]);
+
+  const notifyUserByName = useCallback(
+    (targetName, type, title, message) => {
+      const cleanName = String(targetName || '').trim().toLowerCase();
+      if (!cleanName) return;
+      const matchedUser = (registeredUsersRef.current || []).find(
+        (u) => String(u?.name || '').trim().toLowerCase() === cleanName
+      );
+      if (matchedUser?.id && matchedUser.id !== authSession?.user?.id) {
+        sendNotificationToUser(matchedUser.id, type, title, message);
+      }
+    },
+    [authSession?.user?.id, sendNotificationToUser]
+  );
+
   // Tasks Management custom hook (synced with Supabase public.tasks)
   const {
     tasks,
@@ -193,7 +209,7 @@ export default function App() {
     deleteSubtaskAttachmentItem,
     unassignTasksFromMember,
     recordActivity,
-  } = useTasks(showNotification, activeUserName, authSession?.user?.id);
+  } = useTasks(showNotification, activeUserName, authSession?.user?.id, notifyUserByName);
 
   useEffect(() => {
     if (!authSession?.user?.id || isTasksLoading || !areNotificationsLoaded) return;
@@ -246,6 +262,10 @@ export default function App() {
     onNotify: showNotification,
     recordActivity,
   });
+
+  useEffect(() => {
+    registeredUsersRef.current = registeredUsers || [];
+  }, [registeredUsers]);
 
   const handleUpdateProfileAvatar = useCallback(async (avatarUrl) => {
     const targetUserId = authSession?.user?.id;
@@ -343,13 +363,24 @@ export default function App() {
     : registeredUsers;
 
   const handleAddProjectMember = useCallback(
-    async ({ projectId, user }) =>
-      addMemberToProject({
+    async ({ projectId, user }) => {
+      const ok = await addMemberToProject({
         projectId,
         user,
         assignedBy: activeUserName,
-      }),
-    [addMemberToProject, activeUserName]
+      });
+      if (ok && user?.id && user.id !== authSession?.user?.id) {
+        const projectName = projects.find((p) => p.id === projectId)?.name || 'project';
+        sendNotificationToUser(
+          user.id,
+          'info',
+          'Added to Project',
+          `${activeUserName} added you to ${projectName}.`
+        );
+      }
+      return ok;
+    },
+    [addMemberToProject, activeUserName, authSession?.user?.id, projects, sendNotificationToUser]
   );
 
   const handleRemoveProjectMember = useCallback(
@@ -359,12 +390,30 @@ export default function App() {
         memberUserId,
         memberName,
       });
-      if (removed && memberName) {
-        unassignTasksFromMember(memberName, projectId, reassignToName || null);
+      if (removed) {
+        if (memberName) {
+          unassignTasksFromMember(memberName, projectId, reassignToName || null);
+        }
+        if (memberUserId && memberUserId !== authSession?.user?.id) {
+          const projectName = projects.find((p) => p.id === projectId)?.name || 'project';
+          sendNotificationToUser(
+            memberUserId,
+            'info',
+            'Removed from Project',
+            `${activeUserName} removed you from ${projectName}.`
+          );
+        }
       }
       return removed;
     },
-    [removeMemberFromProject, unassignTasksFromMember]
+    [
+      removeMemberFromProject,
+      unassignTasksFromMember,
+      authSession?.user?.id,
+      projects,
+      activeUserName,
+      sendNotificationToUser,
+    ]
   );
 
   // Global search & category filter lifted up to App/Navbar

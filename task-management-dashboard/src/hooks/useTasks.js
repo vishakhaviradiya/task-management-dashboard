@@ -71,12 +71,27 @@ const getIncompleteSubtaskCount = (task) =>
 /**
  * Custom hook for Task Management operations backed by Supabase `public.tasks` and `public.activity_logs`.
  */
-export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId = null) {
+export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId = null, onNotifyMember = null) {
   const actorName = currentUserName || CURRENT_USER_NAME;
   const [tasks, setTasks] = useState([]);
   const [deletedTasks, setDeletedTasks] = useState([]);
   const [isLoading, setIsLoading] = useState(Boolean(userId));
   const [activityLogs, setActivityLogs] = useState([]);
+
+  const notifyAssignees = useCallback(
+    (assigneeNames = [], type, title, message) => {
+      if (!onNotifyMember || !Array.isArray(assigneeNames) || assigneeNames.length === 0) return;
+      const seen = new Set();
+      assigneeNames.forEach((rawName) => {
+        const clean = String(rawName || '').trim();
+        const key = clean.toLowerCase();
+        if (!clean || seen.has(key)) return;
+        seen.add(key);
+        onNotifyMember(clean, type, title, message);
+      });
+    },
+    [onNotifyMember]
+  );
 
   // Helper function to append activity log and persist to Supabase `public.activity_logs`
   const logActivity = useCallback((type, taskTitle, message, taskId = null) => {
@@ -324,12 +339,18 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     logActivity('create', newTask.title, 'created this task', newTask.id);
     if (Array.isArray(newTask.assignees) && newTask.assignees.length > 0) {
       logActivity('assign', newTask.title, `assigned to ${newTask.assignees.join(', ')}`, newTask.id);
+      notifyAssignees(
+        newTask.assignees,
+        'info',
+        'Task Assigned',
+        `${actorName} assigned "${newTask.title}" to you.`
+      );
     }
     if (onNotify) {
       onNotify('success', 'Task Created', `"${newTask.title}" has been successfully added.`);
     }
     return newTask;
-  }, [tasks, deletedTasks, userId, onNotify, logActivity]);
+  }, [tasks, deletedTasks, userId, actorName, onNotify, logActivity, notifyAssignees]);
 
   // Update Task handler
   const updateTask = useCallback((id, updatedData) => {
@@ -421,27 +442,66 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
       logActivity('update', updatedTitle, 'updated task details', target.id);
     }
 
+    const updatedFieldLabel = changedKeys.includes('title')
+      ? 'title'
+      : changedKeys.includes('description')
+        ? 'description'
+        : changedKeys.includes('dueDate')
+          ? 'due date'
+          : changedKeys.includes('tags')
+            ? 'tags'
+            : changedKeys.includes('estimated_hours')
+              ? 'estimated hours'
+              : changedKeys.includes('assignees')
+                ? 'assignee'
+                : changedKeys.includes('priority')
+                  ? 'priority'
+                  : changedKeys.includes('status')
+                    ? 'status'
+                    : 'details';
+
+    if (changedKeys.includes('assignees')) {
+      const oldAssignees = Array.isArray(target.assignees) ? target.assignees : [];
+      const newAssignees = Array.isArray(updatedData.assignees) ? updatedData.assignees : [];
+      const addedAssignees = newAssignees.filter((name) => !oldAssignees.includes(name));
+      const removedAssignees = oldAssignees.filter((name) => !newAssignees.includes(name));
+      if (addedAssignees.length > 0) {
+        notifyAssignees(
+          addedAssignees,
+          'info',
+          'Task Assigned',
+          `${actorName} assigned "${updatedTitle}" to you.`
+        );
+      }
+      if (removedAssignees.length > 0) {
+        notifyAssignees(
+          removedAssignees,
+          'info',
+          'Task Unassigned',
+          `${actorName} unassigned you from "${updatedTitle}".`
+        );
+      }
+    }
+
+    const hasNonAssigneeChanges = changedKeys.some((key) => key !== 'assignees');
+    if (hasNonAssigneeChanges) {
+      const targetAssignees = Array.isArray(updatedData.assignees)
+        ? updatedData.assignees
+        : Array.isArray(target.assignees)
+          ? target.assignees
+          : [];
+      notifyAssignees(
+        targetAssignees,
+        'info',
+        'Task Updated',
+        `${actorName} updated ${updatedFieldLabel} on "${updatedTitle}".`
+      );
+    }
+
     if (onNotify) {
-      const updatedFieldLabel = changedKeys.includes('title')
-        ? 'title'
-        : changedKeys.includes('description')
-          ? 'description'
-          : changedKeys.includes('dueDate')
-            ? 'due date'
-            : changedKeys.includes('tags')
-              ? 'tags'
-              : changedKeys.includes('estimated_hours')
-                ? 'estimated hours'
-                : changedKeys.includes('assignees')
-                  ? 'assignee'
-                  : changedKeys.includes('priority')
-                    ? 'priority'
-                    : changedKeys.includes('status')
-                      ? 'status'
-                      : 'details';
       onNotify('info', 'Task Updated', `"${updatedTitle}" ${updatedFieldLabel} has been saved.`);
     }
-  }, [tasks, persistTaskUpdate, onNotify, logActivity]);
+  }, [tasks, actorName, persistTaskUpdate, onNotify, logActivity, notifyAssignees]);
 
   // Soft Delete Task handler (moves to Recycle Bin in Supabase via deleted_at)
   const deleteTask = useCallback((id) => {
@@ -460,8 +520,14 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     if (onNotify) {
       onNotify('info', 'Task moved to Recycle Bin', `"${target.title}" can be restored from the Recycle Bin.`);
     }
+    notifyAssignees(
+      target.assignees,
+      'info',
+      'Task Deleted',
+      `${actorName} moved "${target.title}" to Recycle Bin.`
+    );
     logActivity('delete', target.title, 'moved to Recycle Bin', target.id);
-  }, [tasks, actorName, persistTaskUpdate, onNotify, logActivity]);
+  }, [tasks, actorName, persistTaskUpdate, onNotify, logActivity, notifyAssignees]);
 
   // Bulk Soft Delete multiple tasks at once
   const deleteMultipleTasks = useCallback((ids) => {
@@ -503,6 +569,14 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         `${tasksToDelete.length} task${tasksToDelete.length > 1 ? 's were' : ' was'} moved to the Recycle Bin.`
       );
     }
+    tasksToDelete.forEach((task) => {
+      notifyAssignees(
+        task.assignees,
+        'info',
+        'Task Deleted',
+        `${actorName} moved "${task.title}" to Recycle Bin.`
+      );
+    });
     logActivity('delete', `${tasksToDelete.length} tasks`, 'moved to Recycle Bin');
   }, [tasks, actorName, userId, onNotify, logActivity, fetchTasksFromDb]);
 
@@ -621,8 +695,15 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         `"${movedTaskTitle}" moved to ${statusLabels[newStatus] || newStatus}`
       );
     }
+    const statusLabels = { todo: 'To - Do', in_progress: 'In Progress', done: 'Done' };
+    notifyAssignees(
+      target.assignees,
+      'info',
+      'Task Updated',
+      `${actorName} changed status of "${movedTaskTitle}" to ${statusLabels[newStatus] || newStatus}.`
+    );
     logActivity('status', movedTaskTitle, `moved to ${newStatus === 'in_progress' ? 'In Progress' : newStatus === 'done' ? 'Done' : 'To Do'}`, id);
-  }, [tasks, persistTaskUpdate, onNotify, logActivity]);
+  }, [tasks, actorName, persistTaskUpdate, onNotify, logActivity, notifyAssignees]);
 
   // Bulk Move Status for multiple tasks at once
   const moveMultipleTasksStatus = useCallback((ids, newStatus) => {
@@ -678,8 +759,16 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         `${count} task${count > 1 ? 's were' : ' was'} moved to ${statusLabels[newStatus] || newStatus}.`
       );
     }
+    tasksToMove.forEach((task) => {
+      notifyAssignees(
+        task.assignees,
+        'info',
+        'Task Updated',
+        `${actorName} changed status of "${task.title}" to ${statusLabels[newStatus] || newStatus}.`
+      );
+    });
     logActivity('status', `${count} tasks`, `bulk moved to ${statusLabels[newStatus] || newStatus}`);
-  }, [tasks, userId, onNotify, logActivity, fetchTasksFromDb]);
+  }, [tasks, userId, actorName, onNotify, logActivity, fetchTasksFromDb, notifyAssignees]);
 
   // Helper for updating subtasks JSONB column cleanly
   const updateTaskSubtasks = useCallback((taskId, transformSubtasks) => {
@@ -908,6 +997,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
     };
 
     const getTaskUpdates = (task) => {
+      if (task.status === 'done') return null;
       const taskProjectId = task.project_id ?? task.projectId ?? null;
       if (projectId && taskProjectId !== projectId) return null;
       const currentAssignees = Array.isArray(task.assignees) ? task.assignees : [];
@@ -962,6 +1052,22 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
 
     affectedUpdates.forEach(({ taskId, updates }) => {
       persistTaskUpdate(taskId, { ...updates, updatedAt });
+      const taskTitle = (tasks || []).find((t) => t.id === taskId)?.title || 'Task';
+      if (targetReassign) {
+        onNotifyMember?.(
+          targetReassign,
+          'info',
+          'Task Assigned',
+          `${actorName} handed over "${taskTitle}" to you.`
+        );
+      } else {
+        onNotifyMember?.(
+          memberName,
+          'info',
+          'Task Unassigned',
+          `${actorName} unassigned you from "${taskTitle}".`
+        );
+      }
     });
 
     logActivity(
@@ -972,7 +1078,7 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         : `unassigned from ${affectedUpdates.length} task${affectedUpdates.length === 1 ? '' : 's'}`
     );
     return affectedUpdates.length;
-  }, [tasks, persistTaskUpdate, logActivity]);
+  }, [tasks, actorName, persistTaskUpdate, logActivity, onNotifyMember]);
 
   // Log work hours on a task (adds to completed_hours; remaining auto-calculates)
   const logTaskHours = useCallback((taskId, hoursToAdd) => {
@@ -1007,6 +1113,12 @@ export function useTasks(onNotify, currentUserName = CURRENT_USER_NAME, userId =
         ? `logged ${delta}h (Completed: ${nextCompleted}h / ${estimated}h, Remaining: ${remaining}h)`
         : `logged ${delta}h (Total Completed: ${nextCompleted}h)`;
     logActivity('update', target.title, summary, target.id);
+    notifyAssignees(
+      target.assignees,
+      'info',
+      'Task Updated',
+      `${actorName} logged ${delta}h on "${target.title}".`
+    );
     onNotify?.('success', 'Hours Logged', `Added ${delta}h to "${target.title}".`);
     return true;
   }, [tasks, persistTaskUpdate, onNotify, logActivity]);
